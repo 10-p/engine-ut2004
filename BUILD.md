@@ -149,8 +149,8 @@ the CMake that links it. Three arms:
   `wasmfs-shim.js`, `proxynet-shim.js`, and `webgl-shim.js`, Emscripten's canvas resize made to survive a lost WebGL
   context); `vendor/glue/ue_abi.h` is the ABI (version 2) and the source of `meta.json`'s `abiVersion`.
 - The engine runs on a worker (`-sPROXY_TO_PTHREAD`, `#canvas` transferred to it). The viewport creates the WebGL
-  context itself: WebGL 1 by default, WebGL 2 with `[SDL2Drv.SDL2Client] WebGLVersion=2` or `-WEBGL=2` (falling back
-  to WebGL 1 where the browser has no WebGL 2; GL4ES then runs its OpenGL ES 3 back end). Each frame yields to the
+  context itself, WebGL 2 only (`-sMIN_WEBGL_VERSION=2`), on which GL4ES runs its OpenGL ES 3 back end; a browser
+  without WebGL 2 gets no render device (`Could not create WebGL 2 context on the worker`). Each frame yields to the
   worker's event loop until the display's next frame (`-TIMERFRAMES`: from timers, e.g. for a benchmark).
 - Files go through WasmFS with a JS-implemented backend that forwards every file operation to the host.
 - `meta.json` records the ABI version, the git sha, the emcc version and every fetched dependency as

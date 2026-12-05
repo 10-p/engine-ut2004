@@ -16,7 +16,7 @@ leaves out the derived `UT2004.ini` / `User.ini` so an install copy cannot shado
 | Section | What it holds |
 |---------|---------------|
 | `[Engine.Engine]` | `ViewportManager=SDL2Drv.SDL2Client`; `RenderDevice` is `OpenGLDrv.OpenGLRenderDevice` in the native set (desktop OpenGL on Linux and Windows; Android has no OpenGLDrv, so startup replaces it with GL4ESDrv) and `GL4ESDrv.GL4ESRenderDevice` in the web set. The launcher's `-*RENDERER` switches pick another and persist it. |
-| `[SDL2Drv.SDL2Client]` | The client settings (window sizes, brightness, detail levels), `BorderlessFullscreen` (native desktop: True makes fullscreen SDL's desktop fullscreen at the display's own resolution and leaves `FullscreenViewportX/Y` as they are; False is exclusive fullscreen at the mode nearest them; `BUILD.md`), `UseJoystick` (game pads, on by default), `PadCursorSeconds` (the seconds a pad's left stick at full tilt takes the menu cursor across the viewport's width, 3.0), `PadWalkTilt` (with `PadTiltSpeed=False`, a switch the default inis leave out, the move stick tilted out of its deadzone but less than this walks, 0.5; 0 never); web: `WebGLVersion` (1 or 2). |
+| `[SDL2Drv.SDL2Client]` | The client settings (window sizes, brightness, detail levels), `BorderlessFullscreen` (native desktop: True makes fullscreen SDL's desktop fullscreen at the display's own resolution and leaves `FullscreenViewportX/Y` as they are; False is exclusive fullscreen at the mode nearest them; `BUILD.md`), `UseJoystick` (game pads, on by default), `PadCursorSeconds` (the seconds a pad's left stick at full tilt takes the menu cursor across the viewport's width, 3.0), `PadWalkTilt` (with `PadTiltSpeed=False`, a switch the default inis leave out, the move stick tilted out of its deadzone but less than this walks, 0.5; 0 never). |
 | `[GL4ESDrv.GL4ESRenderDevice]` | Every GL4ESDrv option, listed in full. `NumAASamples` is the MSAA sample count (0 = off): native 0, web 4. Web: `UseVBO=True` and `DefaultTexMipBias`. |
 | `[OpenGLDrv.OpenGLRenderDevice]` | The desktop GL renderer's options, matching GL4ESDrv's where shared: `NumAASamples=0`, `UseRenderTargets=True`, `LevelOfAnisotropy=16.0`. |
 | `[PixoDrv.PixoRenderDevice]` | The Pixomatic software renderer's options. |
@@ -55,7 +55,7 @@ Every file above (the native, web and Android sets) opens with a section of its 
 
 ```ini
 [ConfigVersion]
-Version=1
+Version=2
 ```
 
 `appInit` makes a player's `UT2004.ini` and `User.ini` as byte copies of `Default.ini` and `DefUser.ini` when they are
@@ -80,3 +80,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | Version | What a player on the version before lacks |
 |---------|-------------------------------------------|
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
+| 2 | Nothing it uses: the web `Default.ini` no longer has `[SDL2Drv.SDL2Client] WebGLVersion` (the page is always WebGL 2), so a web `UT2004.ini` of version 1 keeps a `WebGLVersion=1` that nothing reads. |
