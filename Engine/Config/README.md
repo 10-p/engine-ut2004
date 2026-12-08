@@ -80,4 +80,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | Version | What a player on the version before lacks |
 |---------|-------------------------------------------|
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
-| 2 | Nothing it uses: the web `Default.ini` no longer has `[SDL2Drv.SDL2Client] WebGLVersion` (the page is always WebGL 2), so a web `UT2004.ini` of version 1 keeps a `WebGLVersion=1` that nothing reads. |
+| 2 | Nothing it uses: the web `Default.ini` no longer has `[SDL2Drv.SDL2Client] WebGLVersion` (the page is always WebGL 2), so a web `UT2004.ini` of version 1 keeps a `WebGLVersion=1` that nothing reads; a native or Android `UT2004.ini` the client saved may hold it too. |
