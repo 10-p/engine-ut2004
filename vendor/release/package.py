@@ -19,7 +19,8 @@ packages/build/README.md, "The release packer").
                 `git describe` from the newest release tag, e.g. 1.2.0-14-g54485b0. A shallow clone is refused.
   game          the game this checkout builds (release.json picks it by the variant, when it has variants)
   archives      the game's archives: its desktop platforms, then its extra archives
-  check         release.json is complete for every game it lists, and every repository file it names exists
+  check         release.json is complete for every game it lists, and every repository file this checkout's game
+                names exists
   list          the files an archive takes, "<path in the archive>  <source>" per line, without writing anything
   archive       writes <out>/<game>-<version>-<archive>: .tar.gz for Linux, .zip for Windows and the extras, .apk
                 for android (the release APK Gradle built)
@@ -27,7 +28,8 @@ packages/build/README.md, "The release packer").
   copy-release  writes an extra archive from the repository's newest versioned GitHub release (`gh`) when the
                 files there match the extra's sha256 list; exit 3 when they are absent or differ
 
-<archive>: linux-x86, linux-x86_64, windows-x86, windows-x86_64, android, or one of release.json's extras.
+<archive>: a desktop platform the game has (linux-x86, linux-x86_64, windows-x86, windows-x86_64), android, or one of
+release.json's extras.
 
   --repo <dir>        the engine checkout (default: the repository this file is vendored into, two folders up)
   --build-root <dir>  the folder holding the build trees release.json names (default: the checkout)
@@ -88,6 +90,8 @@ def variant_of(repo, data):
     path = os.path.join(repo, sel['file'])
     with open(path, encoding='latin-1') as f:
         hits = re.findall(sel['pattern'], f.read(), re.M)
+    if not hits and 'default' in sel:
+        return sel['default']
     if not hits:
         fail('%s: no match for the variant pattern %s' % (path, sel['pattern']))
     return hits[-1] if sel.get('match') == 'last' else hits[0]
@@ -111,6 +115,11 @@ def game_of(repo, data):
     return pick[0]
 
 
+def platforms_of(g):
+    """The desktop platforms the game has, in DESKTOP's order."""
+    return [p for p in DESKTOP if p in g['platforms']]
+
+
 def extras_of(g):
     return [e['name'] for e in g.get('extras', [])]
 
@@ -119,7 +128,7 @@ def extra(g, name):
     for e in g.get('extras', []):
         if e['name'] == name:
             return e
-    fail('%s has no archive %r (%s)' % (g['id'], name, ', '.join(list(DESKTOP) + ['android'] + extras_of(g))))
+    fail('%s has no archive %r (%s)' % (g['id'], name, ', '.join(platforms_of(g) + ['android'] + extras_of(g))))
 
 
 # ---- version -----------------------------------------------------------------------------------------------------
@@ -351,39 +360,66 @@ def render(g, version, kind, platforms, present, glibc):
     P = g['platforms']
     exe = lambda p: os.path.basename(P[p]['client'])
     ucc = lambda p: os.path.basename(P[p]['ucc']) if P[p].get('ucc') else None
+    start = lambda p: ('./' if p.startswith('linux-') else '') + exe(p)
+    names = {'linux': 'Linux', 'windows': 'Windows'}
+    bits = {'x86': '32-bit', 'x86_64': '64-bit'}
     title = g['title']
+    have = platforms_of(g)
     L = ['# %s %s: native ports' % (title, version), '',
-         "%s's engine rebuilt for today's systems: Linux and Windows, 32-bit and 64-bit, and Android on" % title,
+         "%s's engine rebuilt for today's systems: %s, %s, and Android on"
+         % (title, ' and '.join(names[s] for s in ('linux', 'windows') if any(p.startswith(s) for p in have)),
+            and_list([bits[a] for a in ('x86', 'x86_64') if any(p.split('-', 1)[1] == a for p in have)])),
          'ARM (32-bit and 64-bit) and x86_64. It contains no game data: you need your own copy of the game.', '']
     if kind == 'test':
         L += wrap("This is a test build from the repository's CI, not a release: the releases are the repository's "
                   'versioned GitHub releases.') + ['']
     libs, pkgs = g['linuxLibraries'], g['linuxPackages32']
     apt = 'sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install ' + pkgs
+    systems = sorted(set(p.split('-')[0] for p in platforms))
+    both = len(systems) == 2
+    # Each system's own archive: its 64-bit one where it has one.
+    main = {s: next(p for p in (s + '-x86_64', s + '-x86') if p in platforms) for s in systems}
     if len(platforms) > 1:
-        L += ['## Windows and Linux', '',
+        L += ['## Windows and Linux' if both else '## ' + names[systems[0]], '',
               '1. Install the game: %s.' % g['gameFiles'],
               '2. Extract the archive for your system into the game folder, the one that holds System. Its System '
               'folder',
-              '   replaces files of the same name there: keep a copy of the originals if you want to go back.',
-              '3. Start %s on Windows or ./%s on Linux, from the System folder.' % (exe('windows-x86_64'),
-                                                                                  exe('linux-x86_64'))]
-        if (exe('windows-x86'), exe('linux-x86')) != (exe('windows-x86_64'), exe('linux-x86_64')):
-            L.append('   The 32-bit archives start %s and ./%s instead.' % (exe('windows-x86'), exe('linux-x86')))
-        L += ['', 'Pick the archive that matches your system: x86_64 for 64-bit Windows or Linux, x86 for 32-bit.',
-              '', 'Linux needs current system libraries: %s,' % glibc_text(glibc),
-              'with %s. The 32-bit (x86) archive needs their 32-bit versions; on Ubuntu or Debian:' % libs, apt, '']
+              '   replaces files of the same name there: keep a copy of the originals if you want to go back.']
+        if both:
+            L.append('3. Start %s on Windows or %s on Linux, from the System folder.' % (start(main['windows']),
+                                                                                       start(main['linux'])))
+        else:
+            L.append('3. Start %s from the System folder.' % start(main[systems[0]]))
+        small = [s + '-x86' for s in ('windows', 'linux') if s in systems and s + '-x86' in platforms
+                 and main[s] != s + '-x86']
+        if any(exe(p) != exe(main[p.split('-')[0]]) for p in small):
+            L.append('   The 32-bit %s %s instead.' % ('archives start' if len(small) > 1 else 'archive starts',
+                                                      and_list([start(p) for p in small])))
+        if small:
+            L += ['', 'Pick the archive that matches your system: x86_64 for 64-bit %s, x86 for 32-bit.'
+                  % ' or '.join(names[s] for s in ('windows', 'linux') if s + '-x86' in small)]
+        if 'linux' in systems:
+            L += ['', 'Linux needs current system libraries: %s,' % glibc_text(glibc)]
+            if 'linux-x86' in platforms:
+                L += ['with %s. The 32-bit (x86) archive needs their 32-bit versions; on Ubuntu or Debian:' % libs,
+                      apt]
+            else:
+                L.append('with %s.' % libs)
+        L.append('')
     else:
         p = platforms[0]
         system, arch = p.split('-', 1)
         other = 'x86_64' if arch == 'x86' else 'x86'
-        bits = {'x86': '32-bit', 'x86_64': '64-bit'}
-        L += ['## %s' % system.capitalize(), '',
+        L += ['## %s' % names[system], '',
               '1. Install the game: %s.' % g['gameFiles'],
               '2. Extract this archive into the game folder, the one that holds System. Its System folder replaces',
               '   files of the same name there: keep a copy of the originals if you want to go back.',
-              '3. Start %s%s from the System folder.' % ('./' if system == 'linux' else '', exe(p)), '']
-        L += wrap('This is the %s (%s) build; the %s archive is the %s one.' % (bits[arch], arch, other, bits[other]))
+              '3. Start %s from the System folder.' % start(p), '']
+        if '%s-%s' % (system, other) in P:
+            L += wrap('This is the %s (%s) build; the %s archive is the %s one.' % (bits[arch], arch, other,
+                                                                                   bits[other]))
+        else:
+            L += wrap('This is the %s (%s) build.' % (bits[arch], arch))
         if system == 'linux' and arch == 'x86':
             L += wrap('It needs current system libraries in their 32-bit versions: %s, with %s. On Ubuntu or Debian:'
                       % (glibc_text(glibc), libs)) + [apt]
@@ -391,9 +427,7 @@ def render(g, version, kind, platforms, present, glibc):
             L += wrap('It needs current system libraries: %s, with %s.' % (glibc_text(glibc), libs))
         L.append('')
 
-    systems = sorted(set(p.split('-')[0] for p in platforms))
-    both = len(systems) == 2
-    uccs = {s: ucc(s + '-x86_64') for s in systems}
+    uccs = {s: ucc(main[s]) for s in systems}
     server = g.get('server')
     if any(uccs.values()):
         run = {'linux': './%s' % uccs.get('linux'), 'windows': uccs.get('windows')}
@@ -481,15 +515,22 @@ def cmd_check(repo, data):
     problems = []
     need = ('id', 'title', 'gameFiles', 'androidFolder', 'androidVersion', 'linuxLibraries', 'linuxPackages32',
             'inis', 'liveInis', 'platforms', 'apk')
+    mine = game_of(repo, data)['id']
     for g in games(data):
         problems += ['%s: no "%s"' % (g.get('id'), k) for k in need if k not in g]
-        for p in DESKTOP:
-            spec = g.get('platforms', {}).get(p)
-            if not spec or 'build' not in spec or 'client' not in spec:
+        platforms = g.get('platforms', {})
+        if not platforms:
+            problems.append('%s: no desktop platform' % g.get('id'))
+        for p, spec in platforms.items():
+            if p not in DESKTOP:
+                problems.append('%s: %s is no desktop platform (%s)' % (g.get('id'), p, ', '.join(DESKTOP)))
+            elif 'build' not in spec or 'client' not in spec:
                 problems.append('%s: platform %s needs "build" and "client"' % (g.get('id'), p))
-        for rel in g.get('inis', []) + [e[k] for e in g.get('extras', []) for k in ('list', 'sha256') if k in e]:
-            if not os.path.isfile(os.path.join(repo, rel)):
-                problems.append('%s: %s does not exist' % (g.get('id'), rel))
+        # Another variant's files are its own branch's.
+        if g.get('id') == mine:
+            for rel in g.get('inis', []) + [e[k] for e in g.get('extras', []) for k in ('list', 'sha256') if k in e]:
+                if not os.path.isfile(os.path.join(repo, rel)):
+                    problems.append('%s: %s does not exist' % (g.get('id'), rel))
         names = extras_of(g)
         for s in g.get('sections', []):
             problems += ['%s: a section names the unknown archive %s' % (g['id'], n)
@@ -500,12 +541,11 @@ def cmd_check(repo, data):
                 problems.append('%s: extra %s needs one of files, list, command' % (g['id'], e['name']))
             if 'fromRelease' in e and 'sha256' not in e:
                 problems.append('%s: extra %s copies from a release without a sha256 list' % (g['id'], e['name']))
-    g = game_of(repo, data)
     for p in problems:
         print('✗ ' + p)
     if problems:
         return 1
-    print('release.json: %s (this checkout), %s' % (g['id'], ', '.join(x['id'] for x in games(data))))
+    print('release.json: %s (this checkout), %s' % (mine, ', '.join(x['id'] for x in games(data))))
     return 0
 
 
@@ -638,7 +678,7 @@ def main(argv):
         print(g['id'])
         return 0
     if a.command == 'archives':
-        print('\n'.join(list(DESKTOP) + extras_of(g)))
+        print('\n'.join(platforms_of(g) + extras_of(g)))
         return 0
     if a.command in ('list', 'archive', 'copy-release') and not a.archive:
         fail('%s needs an archive name' % a.command)
@@ -649,11 +689,11 @@ def main(argv):
     if not a.version:
         fail('%s needs --version' % a.command)
     if a.command == 'notes':
-        linux = [p for p in DESKTOP if p.startswith('linux-')]
+        linux = [p for p in platforms_of(g) if p.startswith('linux-')]
         sources = a.glibc_from or [src for p in linux if os.path.isdir(os.path.join(build_root,
                                                                                     g['platforms'][p]['build']))
                                    for _, src in desktop_files(repo, build_root, g, p)]
-        sys.stdout.write(render(g, a.version, a.kind, list(DESKTOP), present_of(g, a.absent), glibc_of(sources)))
+        sys.stdout.write(render(g, a.version, a.kind, platforms_of(g), present_of(g, a.absent), glibc_of(sources)))
         return 0
     if not a.out:
         fail('%s needs --out' % a.command)
