@@ -7,7 +7,7 @@ Requires assets from a retail UT2004 install. Every preset, option and driver: [
 
 * WebAssembly build: the whole engine runs on a browser worker, with WasmFS file access through the host page, WebGL through GL4ES and an `ue_exec_command` console export.
 * SDL2 client driver (`SDL2Drv`): the one viewport on every target (window, GL context, keyboard, mouse, pads, Android touch); in the menus a pad's left stick moves the cursor, its fire controls and A click, and A (with no control under the cursor), B and the D-pad are Enter, Escape and focus moves.
-* GL4ES renderer (`GL4ESDrv`): OpenGLDrv over gl4es, on OpenGL ES 2 / WebGL 1, or WebGL 2 with `WebGLVersion=2`.
+* GL4ES renderer (`GL4ESDrv`): OpenGLDrv over gl4es, on OpenGL ES 2 natively and on WebGL 2 (gl4es's OpenGL ES 3 back end) on the web.
 * OpenGL renderer: the stock `OpenGLDrv` on SDL2, in the same binary as the other renderers.
 * Bicubic lightmaps (OpenGLDrv, GL4ESDrv): the passes that carry a lightmap draw through GLSL programs that read it as a cubic B-spline (`UseBicubicLightmaps` in each device's section, on unless the ini says False).
 * Software renderer: Pixomatic (`PixoDrv`) on 32-bit x86 Linux and Windows, presented through GL.

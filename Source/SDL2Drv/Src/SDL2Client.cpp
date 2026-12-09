@@ -37,8 +37,6 @@ void USDL2Client::StaticConstructor()
     // The retail key the game's own "Enable Joystick" option writes (GUI2K4: `set ini:Engine.Engine.ViewportManager
     // UseJoystick`); on by default.
     new(GetClass(),TEXT("UseJoystick"),       RF_Public)UBoolProperty(CPP_PROPERTY(UseJoystick),       TEXT("Joystick"), CPF_Config );
-    // The web's WebGL context version (USDL2Viewport::ResizeViewport); read by nothing natively.
-    new(GetClass(),TEXT("WebGLVersion"),      RF_Public)UIntProperty (CPP_PROPERTY(WebGLVersion),      TEXT("Display"), CPF_Config );
     // The pad's menu cursor speed (USDL2Viewport::MovePadCursor); read every tick.
     new(GetClass(),TEXT("PadCursorSeconds"),  RF_Public)UFloatProperty(CPP_PROPERTY(PadCursorSeconds), TEXT("Joystick"), CPF_Config );
     // The move stick's speed by tilt and its walk (USDL2Viewport::UpdateInput); read every tick.
@@ -71,7 +69,6 @@ void USDL2Client::StaticConstructor()
     StartupFullscreen       = 0;
     BorderlessFullscreen    = 1;
     UseJoystick             = 1;
-    WebGLVersion            = 1;
     PadCursorSeconds        = 3.0f;
     PadTiltSpeed            = 1;
     PadWalkTilt             = 0.5f;
