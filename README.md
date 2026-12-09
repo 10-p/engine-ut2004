@@ -10,6 +10,7 @@ Requires assets from a retail UT2004 install. Every preset, option and driver: [
 * GL4ES renderer (`GL4ESDrv`): OpenGLDrv over gl4es, on OpenGL ES 2 natively and on WebGL 2 (gl4es's OpenGL ES 3 back end) on the web.
 * OpenGL renderer: the stock `OpenGLDrv` on SDL2, in the same binary as the other renderers.
 * Bicubic lightmaps (OpenGLDrv, GL4ESDrv): the passes that carry a lightmap draw through GLSL programs that read it as a cubic B-spline (`UseBicubicLightmaps` in each device's section, on unless the ini says False).
+* Async shader compilation (GL4ESDrv): with `AsyncShaders=True` in its section (off when absent) gl4es builds a new fixed-function program in the background and skips the draws that need it until it is built, instead of the frame waiting for the build.
 * Software renderer: Pixomatic (`PixoDrv`) on 32-bit x86 Linux and Windows, presented through GL.
 * Null renderer: `Engine.NullRenderDevice` selectable on every build with `-NULLRENDERER`.
 * WebRTC net driver (`WebRTCDrv`): browser-to-browser multiplayer over WebRTC data channels, with LAN-style discovery in the server browser.
