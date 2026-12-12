@@ -312,12 +312,13 @@ static INT DrawString
 		}
 		else
 		{
+			// The colour bytes are unsigned (TCHAR is a signed char in the ANSI builds).
 			if ( Text[i+1] )
-				Color.X = FLOAT(Text[i+1]) / 255.0;
+				Color.X = FLOAT((TCHARU)Text[i+1]) / 255.0;
 			if ( Text[i+2] )
-				Color.Y = FLOAT(Text[i+2]) / 255.0;
+				Color.Y = FLOAT((TCHARU)Text[i+2]) / 255.0;
 			if ( Text[i+3] )
-				Color.Z = FLOAT(Text[i+3]) / 255.0;
+				Color.Z = FLOAT((TCHARU)Text[i+3]) / 255.0;
 
 			i = i+3;
 			Color.W = 1.0;
