@@ -609,15 +609,11 @@ UBOOL UGL4ESRenderDevice::SetRes(UViewport* Viewport,INT NewX,INT NewY,UBOOL Ful
 			// Mali), and its check indexes the bound textures with the texture unit read back from the program,
 			// which can be out of range. Off, every target runs gl4es the same way.
 			setenv("LIBGL_FBOUNBIND", "0", 1);
-			// [GL4ESDrv.GL4ESRenderDevice] AsyncShaders (False when absent): gl4es builds a new fixed-function program
-			// in the background and skips the draws that need it until it is built, instead of the frame waiting for
-			// the build. It does so where the context can tell a link is done without waiting (its USAGE.md).
-			{
-				UBOOL AsyncShaders = 0;
-				GConfig->GetBool( TEXT("GL4ESDrv.GL4ESRenderDevice"), TEXT("AsyncShaders"), AsyncShaders );
-				setenv( "LIBGL_ASYNCPROGRAMS", AsyncShaders ? "1" : "0", 1 );
-				debugf( TEXT("GL4ESDrv: async shader compilation %s"), AsyncShaders ? TEXT("on") : TEXT("off") );
-			}
+			// gl4es builds a new fixed-function program in the background instead of the frame waiting for it, where
+			// the context can tell a link is done without waiting (its USAGE.md); meanwhile a draw that needs it is made
+			// with the last ready program of its name (gl4es_drawName), or of the identity gl4es infers, else skipped.
+			setenv( "LIBGL_ASYNCPROGRAMS", "1", 1 );
+			debugf( TEXT("GL4ESDrv: async shader compilation on") );
 
 #if defined(__ANDROID__)
 			// The Android emulator's emugl GLES translator mishandles GL_BGRA texture uploads (it
@@ -651,6 +647,7 @@ UBOOL UGL4ESRenderDevice::SetRes(UViewport* Viewport,INT NewX,INT NewY,UBOOL Ful
 			if( GUfrontLog )
 				debugf( TEXT("GL4ES: Calling initialize_gl4es()...") );
 			initialize_gl4es();
+			GGL4ESDrawName = (void (*)( unsigned long long ))gl4es_GetProcAddress( "gl4es_drawName" );
 
 			// Resolve basic GL function pointers through gl4es_GetProcAddress.
 			FindProcs( 0 );

@@ -62,6 +62,7 @@ void FGL4ESModifierInfo::SetDetailTextureScale( FLOAT Scale )
 FGL4ESRenderInterface::FGL4ESSavedState::FGL4ESSavedState()
 	: LitSphere(0)
 {
+	Material			= NULL;
 	ViewportX			= 0;
 	ViewportY			= 0;
 	ViewportWidth		= 0;
