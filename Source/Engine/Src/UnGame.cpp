@@ -47,7 +47,10 @@ void UGameEngine::PaintProgress( AVignette* Vignette, FLOAT Progress )
 	Viewport->RI->Clear(0,FColor(0,0,0),1,1.0f);
 
 	if (Vignette)
+	{
+		FUiFitScope UiFit( Viewport, 1 );
 		Vignette->eventDrawVignette( Client->Viewports(0)->Canvas, Progress );
+	}
 	else
 		Draw(Viewport);
 

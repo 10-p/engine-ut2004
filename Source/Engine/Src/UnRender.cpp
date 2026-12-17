@@ -1451,6 +1451,7 @@ static FLOAT  GAutoFovLastBase = -1.0f;
 static INT    GAutoFovUi       = 1;
 static FLOAT  GAutoFovUiScale  = 1.0f;
 static FLOAT  GAutoFovUiLastLog = -1.0f;
+static INT    GAutoFovUiFit    = 0;
 
 static void ufrontParseAutoFov()
 {
@@ -1470,6 +1471,8 @@ static void ufrontParseAutoFov()
 	GConfig->GetFloat( TEXT("ufront.AutoFOV"), TEXT("WeaponScale"),     Weap );
 	GConfig->GetInt  ( TEXT("ufront.AutoFOV"), TEXT("AutoFOVUI"),       Ui   );
 	GConfig->GetFloat( TEXT("ufront.AutoFOV"), TEXT("UIScale"),         UiSc );
+	INT   Fit  = GAutoFovUiFit;
+	GConfig->GetInt  ( TEXT("ufront.AutoFOV"), TEXT("UIFit"),           Fit  );
 
 	// No command-line switches: per launch (the E2E drives AutoFOV both ways off one build), use the
 	// generic config switch
@@ -1480,10 +1483,11 @@ static void ufrontParseAutoFov()
 	GAutoFovWeapon = Clamp( Weap, 0.0f, 4.0f );
 	GAutoFovUi      = Clamp( Ui, 0, 1 );
 	GAutoFovUiScale = Clamp( UiSc, 0.1f, 4.0f );
+	GAutoFovUiFit   = Clamp( Fit, 0, 1 );
 
 	if( GUfrontLog )
-		debugf( NAME_Log, TEXT("[AutoFOV] mode=%i referenceAspect=%f weaponScale=%f ui=%i uiScale=%f"),
-			GAutoFovMode, GAutoFovRef, GAutoFovWeapon, GAutoFovUi, GAutoFovUiScale );
+		debugf( NAME_Log, TEXT("[AutoFOV] mode=%i referenceAspect=%f weaponScale=%f ui=%i uiScale=%f uiFit=%i"),
+			GAutoFovMode, GAutoFovRef, GAutoFovWeapon, GAutoFovUi, GAutoFovUiScale, GAutoFovUiFit );
 	unguard;
 }
 
@@ -1566,6 +1570,81 @@ ENGINE_API FLOAT ufrontHudScaleFactor( INT SizeX, INT SizeY )
 	}
 	return Factor;
 	unguard;
+}
+
+ENGINE_API UBOOL ufrontUiFitRect( UViewport* Viewport, INT& X, INT& Y, INT& W, INT& H )
+{
+	guard(ufrontUiFitRect);
+	if( !GAutoFovParsed )
+		ufrontParseAutoFov();
+
+	X = Y = 0;
+	W = Viewport->SizeX;
+	H = Viewport->SizeY;
+	if( !GAutoFovUiFit || W <= 0 || H <= 0 )
+		return 0;
+
+	// The largest 4:3 rectangle, centred.
+	FLOAT FW = Min( (FLOAT)W, H * 4.f / 3.f ), FH = Min( (FLOAT)H, W * 3.f / 4.f );
+	INT X1 = appRound( ( W - FW ) * 0.5f ), X2 = appRound( ( W + FW ) * 0.5f );
+	INT Y1 = appRound( ( H - FH ) * 0.5f ), Y2 = appRound( ( H + FH ) * 0.5f );
+	if( X2 - X1 <= 0 || Y2 - Y1 <= 0 || ( X2 - X1 == W && Y2 - Y1 == H ) )
+		return 0;
+	X = X1;
+	Y = Y1;
+	W = X2 - X1;
+	H = Y2 - Y1;
+	return 1;
+	unguard;
+}
+
+FUiFitScope::FUiFitScope( UViewport* InViewport, UBOOL FitActors )
+:	Viewport( InViewport ), Active( 0 ), SavedClipX( 0.f ), SavedClipY( 0.f ), SavedSizeX( 0 ), SavedSizeY( 0 )
+{
+	guard(FUiFitScope::FUiFitScope);
+	INT X, Y, W, H;
+	UCanvas* C = Viewport ? Viewport->Canvas : NULL;
+	if( !C || !C->pCanvasUtil || Viewport->bUiFit || !ufrontUiFitRect( Viewport, X, Y, W, H ) )
+		return;
+	Active = 1;
+	C->pCanvasUtil->Flush();
+	SavedClipX = C->ClipX;
+	SavedClipY = C->ClipY;
+	SavedSizeX = C->SizeX;
+	SavedSizeY = C->SizeY;
+	SavedCanvasToScreen = C->pCanvasUtil->CanvasToScreen;
+	SavedScreenToCanvas = C->pCanvasUtil->ScreenToCanvas;
+	C->ClipX = W;
+	C->SizeX = W;
+	C->ClipY = H;
+	C->SizeY = H;
+	// Canvas (0,0) at the rectangle's corner of the whole viewport.
+	FLOAT Half = GIsOpenGL ? 0.f : 0.5f;
+	C->pCanvasUtil->CanvasToScreen = FTranslationMatrix(FVector(X - Viewport->SizeX / 2.0f - Half,Y - Viewport->SizeY / 2.0f - Half,0.0f)) * FScaleMatrix(FVector(2.0f / Viewport->SizeX,-2.0f / Viewport->SizeY,1.0f));
+	C->pCanvasUtil->ScreenToCanvas = C->pCanvasUtil->CanvasToScreen.Inverse();
+	Viewport->bUiFit       = 1;
+	Viewport->bUiFitActors = FitActors;
+	Viewport->UiFitX       = X;
+	Viewport->UiFitY       = Y;
+	Viewport->UiFitW       = W;
+	Viewport->UiFitH       = H;
+	unguard;
+}
+
+FUiFitScope::~FUiFitScope()
+{
+	if( !Active )
+		return;
+	UCanvas* C = Viewport->Canvas;
+	C->pCanvasUtil->Flush();
+	C->ClipX = SavedClipX;
+	C->ClipY = SavedClipY;
+	C->SizeX = SavedSizeX;
+	C->SizeY = SavedSizeY;
+	C->pCanvasUtil->CanvasToScreen = SavedCanvasToScreen;
+	C->pCanvasUtil->ScreenToCanvas = SavedScreenToCanvas;
+	Viewport->bUiFit       = 0;
+	Viewport->bUiFitActors = 0;
 }
 
 //
@@ -1834,7 +1913,10 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 	clock(GStats.DWORDStats(GEngineStats.STATS_Game_InteractionPostRender));
     
 	if ( Viewport->InteractionMaster )
+	{
+		FUiFitScope UiFit( Viewport, 1 );
 	    Viewport->InteractionMaster->MasterProcessPreRender(Viewport->Canvas);
+	}
 	
 	unclock(GStats.DWORDStats(GEngineStats.STATS_Game_InteractionPostRender));
 
@@ -1976,6 +2058,8 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 		// saves/forces 1/restores, and multiplies), and a SaveConfig must never capture the factor.
 		if ( Viewport->Actor->myHUD )
 		{
+			// UIFit: the HUD in the 4:3 rectangle, scaled for its aspect; the first-person weapon over the whole view.
+			FUiFitScope UiFit( Viewport, 0 );
 			AActor* Hud = Viewport->Actor->myHUD;
 			UFloatProperty* HudScaleProp = FindField<UFloatProperty>( Hud->GetClass(), TEXT("HudScale") );
 			FLOAT  SavedHudScale = 0.f;
@@ -1985,7 +2069,7 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 			{
 				HudScalePtr   = (FLOAT*)( (BYTE*)Hud + HudScaleProp->Offset );
 				SavedHudScale = *HudScalePtr;
-				*HudScalePtr  = SavedHudScale * ufrontHudScaleFactor( Viewport->SizeX, Viewport->SizeY );
+				*HudScalePtr  = SavedHudScale * ufrontHudScaleFactor( Viewport->Canvas->SizeX, Viewport->Canvas->SizeY );
 			}
 
 			Viewport->Actor->myHUD->eventPostRender(Viewport->Canvas);
@@ -2009,7 +2093,10 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 	clock(GStats.DWORDStats(GEngineStats.STATS_Game_InteractionPostRender));
 
 	if ( Viewport->InteractionMaster )
+	{
+		FUiFitScope UiFit( Viewport, 1 );
 		Viewport->InteractionMaster->MasterProcessPostRender(Viewport->Canvas);
+	}
 
 	unclock(GStats.DWORDStats(GEngineStats.STATS_Game_InteractionPostRender));
 

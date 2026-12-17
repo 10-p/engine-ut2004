@@ -329,6 +329,11 @@ class ENGINE_API UViewport : public UPlayer
 	// The GUI's cursor is over a control that takes input (not a page or a panel), as of the GUI's last frame.
 	UBOOL bCursorOverControl;
 
+	// UIFit: a 2D pass draws in the centred 4:3 rectangle at UiFitX, UiFitY of size UiFitW x UiFitH (FUiFitScope);
+	// with bUiFitActors its Canvas.DrawActor renders in that rectangle too, else over the whole viewport.
+	UBOOL bUiFit, bUiFitActors;
+	INT UiFitX, UiFitY, UiFitW, UiFitH;
+
 	// Constructor.
 	UViewport();
 

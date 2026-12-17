@@ -83,6 +83,9 @@ void UInteraction::execWorldToScreen( FFrame& Stack, RESULT_DECL )
 	FCanvasUtil			CanvasUtil(&View->RenderTarget,View->RI);
 
 	*(FVector*)Result = CanvasUtil.ScreenToCanvas.TransformFVector(SceneNode.Project(Location));
+	// Projected over the whole viewport; a UIFit pass's canvas starts at the 4:3 rectangle.
+	if( View->bUiFit )
+		*(FVector*)Result -= FVector(View->UiFitX,View->UiFitY,0);
 
 
 	unguard;
@@ -118,6 +121,9 @@ void UInteraction::execScreenToWorld( FFrame& Stack, RESULT_DECL )
 	FCameraSceneNode	SceneNode(View,&View->RenderTarget,ViewActor, CameraLocation, CameraRotation, CameraActor->FovAngle);
 	FCanvasUtil			CanvasUtil(&View->RenderTarget,View->RI);
 
+	// Location is on the canvas, which a UIFit pass places at the 4:3 rectangle.
+	if( View->bUiFit )
+		Location += FVector(View->UiFitX,View->UiFitY,0);
 	FPlane	P(CanvasUtil.CanvasToScreen.TransformFVector(Location),NEAR_CLIPPING_PLANE);
 	FVector Direction = SceneNode.Deproject(P);
 	Direction = Direction - CameraLocation;

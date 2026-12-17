@@ -572,9 +572,10 @@ void  UGUIController::NativePreRender(UCanvas* Canvas)
 	if ( !ViewportOwner || Canvas == NULL )
 		return;
 
+	// The GUI lays out on the canvas: the viewport, or with UIFit the centred 4:3 rectangle.
 	UViewport* Viewport = CastChecked<UViewport>(ViewportOwner);
-	ResX = Viewport->SizeX;
-	ResY = Viewport->SizeY;
+	ResX = Canvas->SizeX;
+	ResY = Canvas->SizeY;
 
 	// If we are using the Windows Mouse.. pass it along before any rendering
 	Viewport->bShowWindowsMouse = Viewport->bWindowsMouseAvailable;

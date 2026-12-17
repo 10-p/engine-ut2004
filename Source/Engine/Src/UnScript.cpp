@@ -3413,8 +3413,10 @@ void AHUD::execDrawCanvasLine( FFrame& Stack, RESULT_DECL )
 		UViewport *V = Cast<UViewport>(PlayerOwner->Player);
 		if ( V )
 		{
+			// The points are on the canvas, which a UIFit pass places at the 4:3 rectangle.
+			FLOAT DX = V->bUiFit ? V->UiFitX : 0.f, DY = V->bUiFit ? V->UiFitY : 0.f;
 			FCanvasUtil CanvasUtil(&V->RenderTarget, V->RI);
-			CanvasUtil.DrawLine(X1, Y1, X2, Y2, LineColor);	
+			CanvasUtil.DrawLine(X1 + DX, Y1 + DY, X2 + DX, Y2 + DY, LineColor);	
 		}
 	}
 	unguardexecSlow;

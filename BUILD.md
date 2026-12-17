@@ -232,8 +232,9 @@ the first two replacements off.
   of every mode set after the process's first (the `GL_VENDOR`/`GL_RENDERER`/`GL_VERSION` lines, the `Device
   supports:` list, the buffer formats, anisotropy, multisampling, pixel shaders, render targets and the lightmap
   filter), and the EAX room-effect line. Status lines, warnings, errors and command answers are logged either way.
-- `[ufront.AutoFOV]` (`AutoFOV`, `ReferenceAspect`, `WeaponScale`, `AutoFOVUI`, `UIScale`): aspect-correct field
-  of view and HUD scale (both `Default.ini` sets document the keys).
+- `[ufront.AutoFOV]` (`AutoFOV`, `ReferenceAspect`, `WeaponScale`, `AutoFOVUI`, `UIScale`, `UIFit`): aspect-correct
+  field of view, HUD scale, and the HUD, menus and loading screens in a centred 4:3 rectangle (both `Default.ini`
+  sets document the keys).
 - `[ufront.Shadows]` `CullDistance` / `FadeExponent`: the pawn-shadow range and fall-off (retail 1200 / 2.0; the
   native, web and Android inis ship 4800).
 - `[Engine.Engine] FrameRateCap=<fps>`: caps a game with no tick rate of its own.

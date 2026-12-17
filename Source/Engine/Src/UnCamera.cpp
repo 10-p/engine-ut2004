@@ -164,6 +164,8 @@ UViewport::UViewport() : RenderTarget(this)
 	DirtyViewport			= 0;
 	bPadCursor				= 0;
 	bCursorOverControl		= 0;
+	bUiFit = bUiFitActors	= 0;
+	UiFitX = UiFitY = UiFitW = UiFitH = 0;
 
 	// Setup pointer to the IM and then the default Console
 	InteractionMaster		= GetOuterUClient()->InteractionMaster;

@@ -736,10 +736,13 @@ UBOOL USDL2Viewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 
         Y = appAtoi(CmdTemp);
 
+        // X, Y are on the menus' canvas: the 4:3 rectangle with UIFit.
+        INT FitX, FitY, FitW, FitH;
+        ufrontUiFitRect( this, FitX, FitY, FitW, FitH );
         WindowsMouseX = X;
         WindowsMouseY = Y;
         if( Window )
-            SDL_WarpMouseInWindow(Window, X, Y);
+            SDL_WarpMouseInWindow(Window, FitX + X, FitY + Y);
         return 1;
     }
 
@@ -1402,17 +1405,19 @@ UBOOL USDL2Viewport::UsePad( INT DeviceIndex )
 
 //
 // Move the menu cursor by the pad's left stick (X, Y past the deadzone, -1 to 1) for this tick: linear in the stick,
-// across the viewport's width in PadCursorSeconds at full tilt. The windowed menus place the cursor at WindowsMouseX/Y,
+// across the menus' width in PadCursorSeconds at full tilt. The windowed menus place the cursor at WindowsMouseX/Y,
 // the fullscreen ones add up the mouse axes, and both take the axes for hover and drags: the axes carry the step that
 // stays on screen, or the whole step when the GUI keeps its own cursor.
 //
 void USDL2Viewport::MovePadCursor( FLOAT X, FLOAT Y, FLOAT DeltaSeconds )
 {
     guard(USDL2Viewport::MovePadCursor);
+    INT FitX, FitY, FitW, FitH;
+    ufrontUiFitRect( this, FitX, FitY, FitW, FitH );
     const FLOAT Seconds = Max( GetOuterUSDL2Client()->PadCursorSeconds, 0.1f );
-    const FLOAT Step = SizeX / Seconds * DeltaSeconds;
-    const FLOAT NewX = Clamp( WindowsMouseX + X * Step, 0.f, (FLOAT)SizeX );
-    const FLOAT NewY = Clamp( WindowsMouseY + Y * Step, 0.f, (FLOAT)SizeY );
+    const FLOAT Step = FitW / Seconds * DeltaSeconds;
+    const FLOAT NewX = Clamp( WindowsMouseX + X * Step, 0.f, (FLOAT)FitW );
+    const FLOAT NewY = Clamp( WindowsMouseY + Y * Step, 0.f, (FLOAT)FitH );
     const FLOAT DX = bShowWindowsMouse ? NewX - WindowsMouseX : X * Step;
     const FLOAT DY = bShowWindowsMouse ? NewY - WindowsMouseY : Y * Step;
     WindowsMouseX = NewX;
@@ -1659,10 +1664,14 @@ void USDL2Viewport::UpdateInput( UBOOL Reset, FLOAT DeltaSeconds )
             INT DX = Ev.motion.xrel;
             INT DY = Ev.motion.yrel;
 
+            // The menus' canvas: the 4:3 rectangle with UIFit.
+            INT FitX, FitY, FitW, FitH;
+            ufrontUiFitRect( this, FitX, FitY, FitW, FitH );
+
             if( bShowWindowsMouse )
             {
-                WindowsMouseX = Ev.motion.x;
-                WindowsMouseY = Ev.motion.y;
+                WindowsMouseX = Ev.motion.x - FitX;
+                WindowsMouseY = Ev.motion.y - FitY;
             }
             else
             {
@@ -1670,11 +1679,11 @@ void USDL2Viewport::UpdateInput( UBOOL Reset, FLOAT DeltaSeconds )
                 WindowsMouseY += DY;
             }
 
-            // Clamp to viewport bounds.
-            if( WindowsMouseX > (INT)SizeX ) WindowsMouseX = SizeX;
-            if( WindowsMouseX < 0 )          WindowsMouseX = 0;
-            if( WindowsMouseY > (INT)SizeY ) WindowsMouseY = SizeY;
-            if( WindowsMouseY < 0 )          WindowsMouseY = 0;
+            // Clamp to the canvas's bounds.
+            if( WindowsMouseX > (INT)FitW ) WindowsMouseX = FitW;
+            if( WindowsMouseX < 0 )         WindowsMouseX = 0;
+            if( WindowsMouseY > (INT)FitH ) WindowsMouseY = FitH;
+            if( WindowsMouseY < 0 )         WindowsMouseY = 0;
 
             // The mouse moving takes the menu cursor back from the pad.
             if( (DX || DY) && GPadCursor )
@@ -1980,12 +1989,14 @@ void USDL2Viewport::SetMouseCapture( UBOOL Capture, UBOOL Clip, UBOOL FocusOnly 
 
     SDL_SetRelativeMouseMode( Capture ? SDL_TRUE : SDL_FALSE );
 
-    // On release (entering a menu) seed the cursor to the viewport centre so the GUI
-    // has a sane absolute position until the first motion event refreshes it.
+    // On release (entering a menu) seed the cursor to the centre of the menus' canvas (the 4:3
+    // rectangle with UIFit) so the GUI has a sane absolute position until the first motion event refreshes it.
     if( !Capture )
     {
-        WindowsMouseX = SizeX / 2;
-        WindowsMouseY = SizeY / 2;
+        INT FitX, FitY, FitW, FitH;
+        ufrontUiFitRect( this, FitX, FitY, FitW, FitH );
+        WindowsMouseX = FitW / 2;
+        WindowsMouseY = FitH / 2;
     }
 
     unguard;

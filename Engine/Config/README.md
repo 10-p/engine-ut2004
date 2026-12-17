@@ -23,7 +23,7 @@ leaves out the derived `UT2004.ini` / `User.ini` so an install copy cannot shado
 | `[ALAudio.ALAudioSubsystem]` | OpenAL Soft: `UseEAX=True` (its effects), `UseHRTF=False` (headphone virtualisation, the player's choice). |
 | `[WebRTCDrv.WebRTCNetDriver]` | The browser-to-browser net driver: downloads allowed, 1000000 rates, 120 Hz tick, 256 MB download cap. |
 | `[ProxyNetDrv.ProxyNetDriver]` (web) | The proxy net driver: `[IpDrv.TcpNetDriver]`'s keys, with `IpDrv.HTTPDownload` then `Engine.ChannelDownload` as download managers. |
-| `[ufront.AutoFOV]` | Aspect-correct field of view (`AutoFOV` 0 off, 1 Hor+, 2 adaptive) and its reference aspect; the ini comments describe each key. |
+| `[ufront.AutoFOV]` | Aspect-correct field of view (`AutoFOV` 0 off, 1 Hor+, 2 adaptive) and its reference aspect, the HUD scale, and `UIFit` (the HUD, the menus and the loading screens in a centred 4:3 rectangle); the ini comments describe each key. |
 | `[ufront.Shadows]` | Pawn-shadow `CullDistance` (4800 in every set; retail 1200) and `FadeExponent` (2.0). |
 
 ## Departures from the retail values
@@ -81,3 +81,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 |---------|-------------------------------------------|
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
 | 2 | Nothing it uses: the web `Default.ini` no longer has `[SDL2Drv.SDL2Client] WebGLVersion` (the page is always WebGL 2), so a web `UT2004.ini` of version 1 keeps a `WebGLVersion=1` that nothing reads; a native or Android `UT2004.ini` the client saved may hold it too. |
+| 3 | `[ufront.AutoFOV] UIFit=0` (the native, web and Android sets): the key; without it the engine draws the HUD and the menus over the whole window, as with 0. |
