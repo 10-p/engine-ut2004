@@ -11,6 +11,9 @@
 
 class UGL4ESRenderDevice;
 
+// gl4es_drawName (gl4es_GetProcAddress; NULL without it): names the next draw, whose program stands in for it while
+// a new program of its state builds in the background.
+extern void (*GGL4ESDrawName)( unsigned long long Name );
 
 // !!! FIXME: a big round of applause for quailty GNU software!  --ryan.
 #ifndef GL4ES_BUGGYINLINE
@@ -227,6 +230,8 @@ public:
 		UBOOL					OtherRenderTarget;
 		GLuint					RenderTargetSurface;
 		GLuint					DepthStencilSurface;
+
+		UMaterial*				Material;			// the material SetMaterial set (part of each draw's name)
 
 		FGL4ESSavedState();
 	};

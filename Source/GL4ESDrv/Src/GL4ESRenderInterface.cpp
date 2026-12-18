@@ -1151,6 +1151,7 @@ void FGL4ESRenderInterface::SetMaterial(UMaterial* InMaterial, FString* ErrorStr
 		*NumPasses = CurrentState->NumMaterialPasses;
 
 	CurrentState->CurrentMaterialState	= NULL;
+	CurrentState->Material				= InMaterial;
 	ArraysDirty							= 1;
 
 	unguard;
@@ -1749,6 +1750,27 @@ void FGL4ESRenderInterface::CommitMatrices()
 	unguard;
 }
 
+void (*GGL4ESDrawName)( unsigned long long Name ) = NULL;
+
+static inline QWORD DrawNameMix( QWORD H, QWORD V )
+{
+	H ^= V + 0x9E3779B97F4A7C15ULL + (H << 6) + (H >> 2);
+	H *= 0xFF51AFD7ED558CCDULL;
+	return H ^ (H >> 33);
+}
+
+// A draw's name: its material, the vertex and index data it draws when they are a mesh's own (the dynamic buffers
+// have no cache id), and the first index it draws there.
+static QWORD DrawName( FGL4ESRenderInterface::FGL4ESSavedState* State, INT FirstIndex )
+{
+	QWORD Name = DrawNameMix( 0x4E414D45ULL, (QWORD)(PTRINT)State->Material );
+	if( State->NumStreams && State->Streams[0] && State->Streams[0]->CacheId )
+		Name = DrawNameMix( Name, State->Streams[0]->CacheId );
+	if( State->IndexBuffer && State->IndexBuffer->CacheId )
+		Name = DrawNameMix( DrawNameMix( Name, State->IndexBuffer->CacheId ), (QWORD)FirstIndex );
+	return Name;
+}
+
 //
 //	FGL4ESRenderInterface::DrawPrimitive
 //
@@ -1765,6 +1787,8 @@ void FGL4ESRenderInterface::DrawPrimitive(EPrimitiveType PrimitiveType,INT First
 
 	if( LightsDirty )
 		CommitLights();
+
+	QWORD Name = GGL4ESDrawName ? DrawName( CurrentState, FirstIndex ) : 0;
 
 	for( INT Pass=0; Pass<CurrentState->NumMaterialPasses; Pass++ )
 	{
@@ -1836,6 +1860,10 @@ void FGL4ESRenderInterface::DrawPrimitive(EPrimitiveType PrimitiveType,INT First
 					RenDev->glMaterialfv( GL_FRONT_AND_BACK, GL_EMISSION, (GLfloat*) ColorZero );
 				}
 			}
+
+			// Each pass of a material is a draw of its own.
+			if( GGL4ESDrawName )
+				GGL4ESDrawName( DrawNameMix( Name, (QWORD)Pass + 1 ) );
 
 			if( NoIndexBuffer )
 			{
