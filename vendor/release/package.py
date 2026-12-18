@@ -38,6 +38,10 @@ release.json's extras.
   --absent <extra>    an extra archive this build does not have: the notes say so instead of describing it
   --glibc-from <file>...  Linux binaries or .tar.gz archives the notes measure the glibc version from: the newest
                       any of them needs (default: the Linux build trees)
+
+A desktop archive holds the platform's client, ucc and files in the game's `folder` (System unless release.json names
+another), its inis in `iniFolder` (the same folder unless named), and the lines of the platform's `list` files at the
+paths they give, a folder with every file under it.
 """
 import argparse
 import glob
@@ -173,19 +177,60 @@ def desktop_files(repo, build_root, g, platform):
     b = os.path.join(build_root, p['build'])
     if not os.path.isdir(b):
         fail('%s %s: %s is not built' % (g['id'], platform, b))
-    files = [('System/' + os.path.basename(rel), os.path.join(b, rel))
+    folder = g.get('folder', 'System')
+    files = [(folder + '/' + os.path.basename(rel), os.path.join(b, rel))
              for rel in [p['client']] + ([p['ucc']] if p.get('ucc') else []) + p.get('files', [])]
-    files += [('System/' + os.path.basename(rel), os.path.join(repo, rel)) for rel in g.get('inis', [])]
+    files += [(g.get('iniFolder', folder) + '/' + os.path.basename(rel), os.path.join(repo, rel))
+              for rel in g.get('inis', [])]
+    files += list_files(repo, roots_of(repo, build_root, p), lists_of(p), p.get('listSources'), platform)
     return files
 
 
 def roots_of(repo, build_root, e):
+    """The roots a list's lines name: repo, the archive's own build tree, and its named roots (another build tree,
+    or a folder from the environment or beside the repository)."""
     roots = {'repo': repo}
     if e.get('build'):
         roots['build'] = os.path.join(build_root, e['build'])
     for name, spec in e.get('roots', {}).items():
-        roots[name] = os.environ.get(spec['env']) or os.path.normpath(os.path.join(repo, spec['path']))
+        if 'build' in spec:
+            roots[name] = os.path.join(build_root, spec['build'])
+        else:
+            roots[name] = os.environ.get(spec['env']) or os.path.normpath(os.path.join(repo, spec['path']))
     return roots
+
+
+def lists_of(e):
+    v = e.get('list')
+    return [] if not v else [v] if isinstance(v, str) else list(v)
+
+
+def under(src, dest):
+    """`src` as `dest`; a folder: every file under it, at the same place under `dest`."""
+    if not os.path.isdir(src):
+        return [(dest, src)]
+    files = []
+    for top, dirs, names in os.walk(src):
+        dirs.sort()
+        for n in sorted(names):
+            path = os.path.join(top, n)
+            files.append((dest.rstrip('/') + '/' + os.path.relpath(path, src).replace(os.sep, '/'), path))
+    return files
+
+
+def list_files(repo, roots, lists, sources, what):
+    """The files of `<root> <path> <path in the archive>` lines; `sources`: the roots taken (None: every root)."""
+    files = []
+    for rel in lists:
+        with open(os.path.join(repo, rel), encoding='utf-8') as f:
+            for line in f:
+                parts = line.split()
+                if not parts or parts[0].startswith('#') or (sources is not None and parts[0] not in sources):
+                    continue
+                if parts[0] not in roots:
+                    fail('%s: %s names the unknown root %s' % (what, rel, parts[0]))
+                files += under(os.path.join(roots[parts[0]], parts[1]), parts[2])
+    return files
 
 
 def extra_files(repo, build_root, e):
@@ -196,14 +241,7 @@ def extra_files(repo, build_root, e):
         if not hits:
             fail('%s: nothing matches %s' % (e['name'], os.path.join(roots[spec['from']], spec['glob'])))
         files += [(spec['to'] + os.path.basename(h), h) for h in hits]
-    if e.get('list'):
-        with open(os.path.join(repo, e['list']), encoding='utf-8') as f:
-            for line in f:
-                parts = line.split()
-                if not parts or parts[0].startswith('#') or parts[0] not in e['listSources']:
-                    continue
-                files.append((parts[2], os.path.join(roots[parts[0]], parts[1])))
-    return files
+    return files + list_files(repo, roots, lists_of(e), e.get('listSources', []), e['name'])
 
 
 def check_present(what, files):
@@ -247,9 +285,10 @@ def sum_mismatches(files, sums):
 # ---- writing -----------------------------------------------------------------------------------------------------
 
 def is_program(path):
+    """An ELF or PE program, or a script that names its interpreter (#!)."""
     with open(path, 'rb') as f:
         head = f.read(4)
-    return head == b'\x7fELF' or head[:2] == b'MZ'
+    return head == b'\x7fELF' or head[:2] in (b'MZ', b'#!')
 
 
 def write_archive(dest, files, readme=None):
@@ -377,19 +416,32 @@ def render(g, version, kind, platforms, present, glibc):
     apt = 'sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install ' + pkgs
     systems = sorted(set(p.split('-')[0] for p in platforms))
     both = len(systems) == 2
+    folder = g.get('folder', 'System')
+    ini_folder, live_folder = g.get('iniFolder', folder), g.get('liveIniFolder', folder)
+
+    def extract(what, system_lines):
+        """Step 2: `what` (the archive) goes into the game folder over the game's files; `system_lines` are the
+        step for a game whose files all go into System."""
+        if 'folder' not in g and 'gameFolder' not in g:
+            return system_lines
+        return textwrap.wrap('Extract %s into the game folder, %s. Its files replace the files of the same name there: '
+                             'keep a copy of the originals if you want to go back.'
+                             % (what, g.get('gameFolder', 'the one that holds ' + folder)), WIDTH,
+                             initial_indent='2. ', subsequent_indent='   ', break_on_hyphens=False)
     # Each system's own archive: its 64-bit one where it has one.
     main = {s: next(p for p in (s + '-x86_64', s + '-x86') if p in platforms) for s in systems}
     if len(platforms) > 1:
         L += ['## Windows and Linux' if both else '## ' + names[systems[0]], '',
-              '1. Install the game: %s.' % g['gameFiles'],
-              '2. Extract the archive for your system into the game folder, the one that holds System. Its System '
-              'folder',
-              '   replaces files of the same name there: keep a copy of the originals if you want to go back.']
+              '1. Install the game: %s.' % g['gameFiles']]
+        L += extract('the archive for your system', [
+            '2. Extract the archive for your system into the game folder, the one that holds System. Its System '
+            'folder',
+            '   replaces files of the same name there: keep a copy of the originals if you want to go back.'])
         if both:
-            L.append('3. Start %s on Windows or %s on Linux, from the System folder.' % (start(main['windows']),
-                                                                                       start(main['linux'])))
+            L.append('3. Start %s on Windows or %s on Linux, from the %s folder.' % (start(main['windows']),
+                                                                                   start(main['linux']), folder))
         else:
-            L.append('3. Start %s from the System folder.' % start(main[systems[0]]))
+            L.append('3. Start %s from the %s folder.' % (start(main[systems[0]]), folder))
         small = [s + '-x86' for s in ('windows', 'linux') if s in systems and s + '-x86' in platforms
                  and main[s] != s + '-x86']
         if any(exe(p) != exe(main[p.split('-')[0]]) for p in small):
@@ -410,11 +462,11 @@ def render(g, version, kind, platforms, present, glibc):
         p = platforms[0]
         system, arch = p.split('-', 1)
         other = 'x86_64' if arch == 'x86' else 'x86'
-        L += ['## %s' % names[system], '',
-              '1. Install the game: %s.' % g['gameFiles'],
-              '2. Extract this archive into the game folder, the one that holds System. Its System folder replaces',
-              '   files of the same name there: keep a copy of the originals if you want to go back.',
-              '3. Start %s from the System folder.' % start(p), '']
+        L += ['## %s' % names[system], '', '1. Install the game: %s.' % g['gameFiles']]
+        L += extract('this archive', [
+            '2. Extract this archive into the game folder, the one that holds System. Its System folder replaces',
+            '   files of the same name there: keep a copy of the originals if you want to go back.'])
+        L += ['3. Start %s from the %s folder.' % (start(p), folder), '']
         if '%s-%s' % (system, other) in P:
             L += wrap('This is the %s (%s) build; the %s archive is the %s one.' % (bits[arch], arch, other,
                                                                                    bits[other]))
@@ -434,17 +486,17 @@ def render(g, version, kind, platforms, present, glibc):
         first = 'linux' if both else systems[0]
         L += ['## The command-line tool (UCC)', '']
         if both:
-            L.append("System also holds %s (Linux) and %s (Windows), the engine's UCC:" % (uccs['linux'],
-                                                                                         uccs['windows']))
+            L.append("%s also holds %s (Linux) and %s (Windows), the engine's UCC:" % (folder, uccs['linux'],
+                                                                                     uccs['windows']))
         else:
-            L.append("System also holds %s, the engine's UCC:" % uccs[first])
+            L.append("%s also holds %s, the engine's UCC:" % (folder, uccs[first]))
         L.append('%s (%s help lists them). It opens no window and needs no sound.'
                  % ('the dedicated server and the commandlets' if server else 'the commandlets', run[first]))
         if server:
             cmds = [('%s server "%s"' % (run[s], server), s) for s in systems]
             width = max(len(c) for c, _ in cmds)
-            L += ['', 'A dedicated server, started from the System folder (add -port=<n> for another port than 7777):',
-                  '']
+            L += ['', 'A dedicated server, started from the %s folder (add -port=<n> for another port than 7777):'
+                  % folder, '']
             L += [('    %s  (%s)' % (c.ljust(width), s.capitalize())) if both else '    ' + c for c, s in cmds]
             stop = {'linux': 'Ctrl-C or SIGTERM stops it cleanly.', 'windows': 'Ctrl-C stops it cleanly.'}
             L += ['', 'Ctrl-C, or SIGTERM on Linux, stops it cleanly.' if both else stop[first]]
@@ -466,9 +518,12 @@ def render(g, version, kind, platforms, present, glibc):
                     'files' if many else 'file', and_list(live), 'them' if len(inis) > 1 else 'it',
                     'they are' if many else 'it is'))
     L += ['## Settings', '']
-    L += wrap("System also holds %s, the port's default settings. %s, so the settings you already have are kept. To "
-              "start from the port's defaults, delete %s in System (keep a copy to go back)."
-              % (and_list(inis), makes, and_list(live + own)))
+    if 'settingsLines' in g:
+        L += [fill(g, version, line) for line in g['settingsLines']]
+    else:
+        L += wrap("%s also holds %s, the port's default settings. %s, so the settings you already have are kept. To "
+                  "start from the port's defaults, delete %s in %s (keep a copy to go back)."
+                  % (ini_folder, and_list(inis), makes, and_list(live + own), live_folder))
     for note in g.get('settingsNotes', []):
         L += [''] + wrap(fill(g, version, note))
     L.append('')
@@ -528,7 +583,8 @@ def cmd_check(repo, data):
                 problems.append('%s: platform %s needs "build" and "client"' % (g.get('id'), p))
         # Another variant's files are its own branch's.
         if g.get('id') == mine:
-            for rel in g.get('inis', []) + [e[k] for e in g.get('extras', []) for k in ('list', 'sha256') if k in e]:
+            lists = [rel for spec in list(platforms.values()) + g.get('extras', []) for rel in lists_of(spec)]
+            for rel in g.get('inis', []) + lists + [e['sha256'] for e in g.get('extras', []) if 'sha256' in e]:
                 if not os.path.isfile(os.path.join(repo, rel)):
                     problems.append('%s: %s does not exist' % (g.get('id'), rel))
         names = extras_of(g)
