@@ -414,6 +414,9 @@ else()
     # --export-all-symbols is the PE spelling of -export-dynamic, and it is what makes the package
     # registrants (GLoaded<Package>) visible to appGetDllExport's GetProcAddress lookup.
     target_link_options(${PROJECT_NAME} PRIVATE -Wl,--export-all-symbols)
+    # A Windows-subsystem program like Epic's UT2004.exe (no console window; the log is System/UT2004.log, and
+    # stdout still carries it when the program inherits one).
+    set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
   else()
     target_link_libraries(${PROJECT_NAME} SDL2::SDL2-static dl pthread m)
   endif()

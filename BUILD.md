@@ -283,9 +283,11 @@ The MinGW-w64 cross build uses `cmake/toolchain-mingw-w64.cmake` (the presets se
 `posix`, which the engine needs; an MSYS2 `MINGW32` prompt builds the same presets without it). `UnUnix.cpp` is the
 platform layer there too (LoadLibrary/GetProcAddress with `--export-all-symbols`); the C++ runtime and winpthread
 are linked statically, so the exe needs only system DLLs plus `OpenAL32.dll` (and `pixomatic.dll` on the 32-bit
-preset, a load-time import). A hardware fault, `std::terminate` and `abort` print the image base and raw addresses
-for `addr2line -e ut2004.exe`. `ucc.exe`, the retail UCC's name, imports system DLLs only; it reads its arguments as
-`ucc-bin` does (the ones after the commandlet's name), and a SIGINT to the wine process reaches it as Ctrl-C.
+preset, a load-time import). The game is a Windows-subsystem program: no console window, the log is
+`System/UT2004.log` (stdout carries it only when the program inherits one). A hardware fault, `std::terminate` and
+`abort` log the image base and raw addresses for `addr2line -e ut2004.exe`. `ucc.exe`, the retail UCC's name, is a
+console program that imports system DLLs only; it reads its arguments as `ucc-bin` does (the ones after the
+commandlet's name), and a SIGINT to the wine process reaches it as Ctrl-C.
 
 ## Android
 
