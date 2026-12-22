@@ -406,7 +406,7 @@ public:
 
 		// If filename not specified, use default.
 		TCHAR Filename[256];
-		appStrcpy( Filename, InFilename ? InFilename : *SystemIni );
+		appStrncpy( Filename, InFilename ? InFilename : *SystemIni, ARRAY_COUNT(Filename)-4 );	// room for ".ini"
 
 		// Add .ini extension.
 		INT Len = appStrlen(Filename);

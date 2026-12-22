@@ -4208,7 +4208,7 @@ void UObject::execLocalize( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(PackageName);
 	P_FINISH;
 
-	*(FString*)Result = Localize( *SectionName, *KeyName, *PackageName );
+	*(FString*)Result = Localize( *SectionName, *KeyName, *PackageName.Left(NAME_SIZE-1) );	// as long as a package's name can be
 
 	unguardexecSlow;
 }
