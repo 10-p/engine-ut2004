@@ -1470,6 +1470,9 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	:	(PerObject && Outer!=GObjTransientPkg)
 	?	(Class->ClassWithin==UObject::StaticClass() && GetOuter()->GetOuter()) ? GetOuter()->GetOuter()->GetName() : GetOuter()->GetName()
 	:	*GetClass()->ClassConfigName;
+	const FString OwnFile = appScriptFilename( Filename );
+	if( !InFilename )
+		Filename = *OwnFile;
 
 	if ( GDemoPlayback )	// Don't allow save configs when a demo is being replayed
 		return;
@@ -1732,6 +1735,8 @@ void UObject::ClearConfig( UClass* Class, const TCHAR* PropName )
 	const INT MaxNameSize = NAME_SIZE * 2;
 	TCHAR Section[MaxNameSize];
 	const TCHAR* InFilename = (PerObject && Outer!=GObjTransientPkg) ? (Class->ClassWithin==UObject::StaticClass() && GetOuter()->GetOuter()) ? GetOuter()->GetOuter()->GetName() : GetOuter()->GetName() : *Class->ClassConfigName;
+	const FString OwnFile = appScriptFilename( InFilename );
+	InFilename = *OwnFile;
 	// If PerObject, section headers for native classes will look like:
 	//  [ObjectName] ; old way - compatibility with installer
 	// Otherwise, section headers will look like: [ObjectName ClassName]

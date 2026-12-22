@@ -2134,6 +2134,37 @@ UBOOL appFindPackageFile( const TCHAR* InIn, const FGuid* Guid, TCHAR* Out, INT 
 }
 
 //
+// Whether a URL is a web page's address and nothing else: http or https, and no blank or quote that would end it on a
+// command line.
+//
+CORE_API UBOOL appIsWebURL( const TCHAR* URL )
+{
+	guard(appIsWebURL);
+	if( appStrnicmp( URL, TEXT("http://"), 7 )!=0 && appStrnicmp( URL, TEXT("https://"), 8 )!=0 )
+		return 0;
+	for( ; *URL; URL++ )
+		if( (*URL>=0 && *URL<=' ') || *URL=='\"' || *URL=='\'' )
+			return 0;
+	return 1;
+	unguard;
+}
+
+//
+// A file name given by a script: on a server's level it names a file, not a folder.
+//
+CORE_API FString appScriptFilename( const TCHAR* InName )
+{
+	guard(appScriptFilename);
+	FString Name = InName;
+	if( GIsNetClient )
+		for( INT i=0; i<Name.Len(); i++ )
+			if( (*Name)[i]=='\\' || (*Name)[i]=='/' || (*Name)[i]==':' )
+				((TCHAR*)(*Name))[i] = '_';
+	return Name;
+	unguard;
+}
+
+//
 // Create a temporary file.
 //
 CORE_API void appCreateTempFilename( const TCHAR* Path, TCHAR* Result256 )

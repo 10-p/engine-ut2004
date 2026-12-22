@@ -90,12 +90,17 @@ void AFileLog::execLogf( FFrame& Stack, RESULT_DECL )
 	
 	ANSICHAR AnsiStr[1024];
 
-	INT i;
+	// In pieces: a line may be longer than the buffer.
+	INT i, Count=0;
 	for( i=0; i<LogString.Len(); i++ )
-		AnsiStr[i] = ToAnsi((*LogString)[i] );
-
-	AnsiStr[i] = 0;
-	((FArchive*)LogAr)->Serialize( AnsiStr, i );
+	{
+		AnsiStr[Count++] = ToAnsi((*LogString)[i] );
+		if( Count==ARRAY_COUNT(AnsiStr) || i==LogString.Len()-1 )
+		{
+			((FArchive*)LogAr)->Serialize( AnsiStr, Count );
+			Count = 0;
+		}
+	}
 
 	unguardexec;
 }
