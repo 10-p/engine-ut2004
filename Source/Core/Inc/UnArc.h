@@ -116,6 +116,7 @@ public:
 		return *this;
 	}
 
+	void SetInError()		{ArIsCriticalError = ArIsError = 1;}	// The data is bad: a server drops the client that sent it.
 	void ThisContainsCode()	{ArContainsCode=true;}	// Sets that this package contains code
 	// Constructor.
 	FArchive()

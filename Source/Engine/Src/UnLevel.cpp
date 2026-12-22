@@ -1586,7 +1586,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 				}
 
 				// Use 4.8kbs narrow band as safety fallback codec.
-				if( !(VoiceCodec & AllowedCodecs) )
+				if( !(VoiceCodec & AllowedCodecs) || (VoiceCodec!=CODEC_48NB && VoiceCodec!=CODEC_96WB) )
 					VoiceCodec = CODEC_48NB;
 
 				// Create and set up voice channel.

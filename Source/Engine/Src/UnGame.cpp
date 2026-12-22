@@ -81,12 +81,12 @@ void UGameEngine::UpdateConnectingMessage()
 			if( GPendingLevel->DemoRecDriver )
 			{
 				appSprintf( Msg1, TEXT("") );
-				appSprintf( Msg2, *GPendingLevel->URL.Map );
+				appStrncpy( Msg2, *GPendingLevel->URL.Map, ARRAY_COUNT(Msg2) );
 			}
 			else
 			{
 				appSprintf( Msg1, LocalizeProgress(TEXT("ConnectingText"),TEXT("Engine")) );
-				appSprintf( Msg2, LocalizeProgress(TEXT("ConnectingURL"),TEXT("Engine")), *GPendingLevel->URL.Protocol, *GPendingLevel->URL.Host, *GPendingLevel->URL.Map );
+				appStrncpy( Msg2, *FString::Printf( LocalizeProgress(TEXT("ConnectingURL"),TEXT("Engine")), *GPendingLevel->URL.Protocol, *GPendingLevel->URL.Host, *GPendingLevel->URL.Map ), ARRAY_COUNT(Msg2) );
 			}
 
 			if ( !GUIActive() )
