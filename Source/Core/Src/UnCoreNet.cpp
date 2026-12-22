@@ -162,6 +162,9 @@ FClassNetCache* UPackageMap::GetClassNetCache( UClass* Class )
 		if( Class->GetSuperClass() )
 		{
 			Result->Super		         = GetClassNetCache(Class->GetSuperClass());
+		}
+		if( Result->Super )	// (none when its package is not in the map)
+		{
 			Result->RepProperties        = Result->Super->RepProperties;
 			Result->RepConditionCount    = Result->Super->RepConditionCount;
 			Result->FieldsBase           = Result->Super->GetMaxIndex();
