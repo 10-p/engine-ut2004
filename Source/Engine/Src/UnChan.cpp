@@ -792,6 +792,12 @@ void UActorChannel::SetChannelActor( AActor* InActor )
 				SendBunch( &Bunch, 0 );
 				Connection->PendingOutRec[ChIndex]++;
 			}
+			else
+			{
+				// More is waiting than the buffer holds: the two sides cannot be brought back in step.
+				Connection->State = USOCK_Closed;
+				break;
+			}
 		}
 
 		Connection->OutReliable[ChIndex] = RealOutReliable;
