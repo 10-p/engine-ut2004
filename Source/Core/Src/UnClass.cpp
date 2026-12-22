@@ -1243,7 +1243,13 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 {
 	EExprToken Expr=(EExprToken)0;
 	guard(SerializeExpr);
-	#define XFER(T) {Ar << *(T*)&Script(iCode); iCode += sizeof(T); }
+	#define XFER(T) \
+	{ \
+		if( iCode+(INT)sizeof(T)>Script.Num() ) \
+			appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode+(INT)sizeof(T), Script.Num() ); \
+		Ar << *(T*)&Script(iCode); \
+		iCode += sizeof(T); \
+	}
 
 #if !SERIAL_POINTER_INDEX
     #define XFERPTR(T) XFER(T)
@@ -1251,6 +1257,8 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
     #define XFERPTR(T) \
     { \
         T x = NULL; \
+        if (iCode + (INT)sizeof(INT) > Script.Num()) \
+            appErrorf( TEXT("Script serialization mismatch: Got %i, expected %i"), iCode+(INT)sizeof(INT), Script.Num() ); \
         if (!Ar.IsLoading()) \
             x = (T) UObject::SerialIndexPointer(*(INT*)&Script(iCode)); \
         Ar << x; \
