@@ -1358,7 +1358,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 			}
 
 			BYTE MD5Decrypt = DecBuffer[64];
-			BYTE Pos = DecBuffer[65];
+			BYTE Pos = Min<BYTE>( DecBuffer[65], 32 );	// where the 32 bytes begin
 
 			for (INT j=0;j<16;j++)
 			{
@@ -1399,7 +1399,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 					}
 			}
 		}
-		else if( ParseCommand(&Text,TEXT("LOGIN")) )
+		else if( ParseCommand(&Text,TEXT("LOGIN")) && !Connection->PassedLogin )
 		{
 			// Admit or deny the player here.
 			INT Response=0;
@@ -1452,9 +1452,10 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 				Connection->State = USOCK_Closed;
 				return;
 			}
+			Connection->PassedLogin = 1;
 			WelcomePlayer( Connection );
 		}
-		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor )
+		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor && Connection->PassedLogin )
 		{
 
 			// Make sure Client is verified

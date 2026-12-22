@@ -1039,28 +1039,21 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 
 			// See if UnrealScript replication condition is met.
 			UBOOL Ignore=0;
-			if ( !(Function->FunctionFlags & FUNC_NetServer) )
+			if( !Connection->Driver->ServerConnection )
 			{
-				if( !Connection->Driver->ServerConnection )
+				guard(EvalRPCCondition);
+				UFunction* Test;
+				for( Test=Function; Test->GetSuperFunction(); Test=Test->GetSuperFunction() );
+				Exchange(Actor->Role,Actor->RemoteRole);
+				DWORD Val=0;
+				FFrame( Actor, Test->GetOwnerClass(), Test->RepOffset, NULL ).Step( Actor, &Val );
+				Exchange(Actor->Role,Actor->RemoteRole);
+				if( !Val || !Actor->bNetOwner )
 				{
-					guard(EvalRPCCondition);
-					UFunction* Test;
-					for( Test=Function; Test->GetSuperFunction(); Test=Test->GetSuperFunction() );
-					Exchange(Actor->Role,Actor->RemoteRole);
-					DWORD Val=0;
-					FFrame( Actor, Test->GetOwnerClass(), Test->RepOffset, NULL ).Step( Actor, &Val );
-					Exchange(Actor->Role,Actor->RemoteRole);
-					if( !Val || !Actor->bNetOwner )
-					{
-						debugf( NAME_DevNetTraffic, TEXT("Received unwanted function %s in %s"), *Message, Actor->GetFullName() );
-						Ignore = 1;
-					}
-					else
-						Function->FunctionFlags = Function->FunctionFlags | FUNC_NetServer; 
-					unguard;
+					debugf( NAME_DevNetTraffic, TEXT("Received unwanted function %s in %s"), *Message, Actor->GetFullName() );
+					Ignore = 1;
 				}
-				else
-					Function->FunctionFlags = Function->FunctionFlags | FUNC_NetServer; 
+				unguard;
 			}
 			debugf( NAME_DevNetTraffic, TEXT("      Received RPC: %s"), *Message );
 
