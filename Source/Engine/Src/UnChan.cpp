@@ -577,7 +577,7 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 	{
 		FString Text;
 		Bunch << Text;
-		if( Bunch.IsError() )
+		if( Bunch.IsError() || Connection->State==USOCK_Closed )
 			break;
 		Connection->Driver->Notify->NotifyReceivedText( Connection, *Text );
 	}
@@ -1717,12 +1717,11 @@ void UVoiceChannel::Destroy()
 	check(Connection->Driver);
 
 	// Remove chatter.
-	Connection->VoiceChannel = NULL;
-	if( !Connection->Driver->ServerConnection )	//!!VOIP TODO: is this guaranteed on server?
+	if( Connection->VoiceChannel == this )
+		Connection->VoiceChannel = NULL;
+	if( !Connection->Driver->ServerConnection && VoiceIndex<VOICE_MAX_CHATTERS )	// A refused channel never got a slot.
 	{
 		// Server.
-	
-		check(VoiceIndex<VOICE_MAX_CHATTERS);
 
 		FVoiceInfo*& VoiceInfo = Connection->Driver->VoiceInfos[VoiceIndex];
 		check( VoiceInfo );
