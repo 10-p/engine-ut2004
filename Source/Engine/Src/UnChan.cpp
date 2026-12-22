@@ -163,6 +163,12 @@ void UChannel::Destroy()
 	}
 
 	// Free any pending incoming and outgoing bunches.
+	// (nothing is merged into the last of them any more)
+	if( Connection->LastOut.ChIndex==ChIndex )
+	{
+		Connection->LastOutBunch = NULL;
+		Connection->AllowMerge = 0;
+	}
 	for( FOutBunch* Out=OutRec, *NextOut; Out; Out=NextOut )
 		{NextOut = Out->Next; delete Out;}
 	for( FInBunch* In=InRec, *NextIn; In; In=NextIn )
@@ -1018,7 +1024,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		{
 			if ( bHasFieldCache )
 				Actor->PostNetReceive();
-			if ( bJustSpawned )
+			if( bJustSpawned && Actor )
 			{
 				bJustSpawned = 0;
 				Actor->eventPostNetBeginPlay();

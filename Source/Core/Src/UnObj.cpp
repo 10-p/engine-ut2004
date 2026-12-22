@@ -405,8 +405,10 @@ UBOOL UObject::ConditionalDestroy()
 	{
 		SetFlags( RF_Destroyed );
 		ClearFlags( RF_DebugDestroy );
+		const INT ObjIndex = Index;
 		Destroy();
-		if( !(GetFlags()&RF_DebugDestroy) )
+		// (A channel that is collected with its connection is deleted by it, inside its own Destroy.)
+		if( GObjObjects(ObjIndex)==this && !(GetFlags()&RF_DebugDestroy) )
 			appErrorf( TEXT("%s failed to route Destroy"), GetFullName() );
 		return 1;
 	}

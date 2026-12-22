@@ -267,6 +267,14 @@ UBOOL UNetDriver::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 void UNetDriver::NotifyActorDestroyed( AActor* ThisActor )
 {
 	guard(UNetDriver::NotifyActorDestroyed);
+	// A client's channel lets go of an actor that the client itself destroyed, as of one that was torn off.
+	UActorChannel* ServerChannel = ServerConnection ? ServerConnection->ActorChannels.FindRef(ThisActor) : NULL;
+	if( ServerChannel )
+	{
+		ServerConnection->ActorChannels.Remove( ThisActor );
+		ServerChannel->Actor = NULL;
+		ServerChannel->bTornOff = 1;
+	}
 	for( INT i=ClientConnections.Num()-1; i>=0; i-- )
 	{
 		UNetConnection* Connection = ClientConnections(i);
