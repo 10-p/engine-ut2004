@@ -1125,6 +1125,7 @@ FArchiveUdpReader::FArchiveUdpReader( BYTE* InData, INT InLength )
 {
 	ArIsLoading = 1;
 	ArIsPersistent = 1;
+	ArMaxSerializeSize = Max( InLength, 1 );	// no text or list is longer than its datagram
 
 	//!! OLDVER
 	INT Version;
@@ -1148,7 +1149,7 @@ FArchiveUdpReader::FArchiveUdpReader( BYTE* InData, INT InLength )
 void FArchiveUdpReader::Serialize( void* V, INT l )
 {
 	guard(FArchiveUdpReader::Serialize);
-	if( l <= Length )
+	if( l>=0 && l<=Length )
 	{
         appMemcpy( V, Data, l );
 		Data += l;
