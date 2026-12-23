@@ -99,6 +99,7 @@ FPixoTexture::FPixoTexture(UPixoRenderDevice* InRenDev,QWORD InCacheId)
 	ZBufferPitch	= 0;
 
 	WasCubemap      = 0;
+	Palette         = NULL;
 
 	memset(Texels, 0, sizeof(Texels));
 	MaxMipLevel = 0;
