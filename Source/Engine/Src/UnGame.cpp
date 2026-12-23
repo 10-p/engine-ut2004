@@ -2427,7 +2427,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		// Setup network package info.
 		PackageMap->Compute();
 		for( INT i=0; i<PackageMap->List.Num(); i++ )
-			if( PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )
+			if( Pending && PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )
 				Pending->GetDriver()->ServerConnection->Logf( TEXT("HAVE GUID=%s GEN=%i"), PackageMap->List(i).Guid.String(), PackageMap->List(i).LocalGeneration );
 	}
 
