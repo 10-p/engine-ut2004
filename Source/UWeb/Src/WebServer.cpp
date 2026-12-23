@@ -39,7 +39,7 @@ void UWebRequest::execDecodeBase64( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Encoded);
 	P_FINISH;
 
-	TCHAR *Decoded = (TCHAR *)appAlloca((Encoded.Len() / 4 * 3 + 1) * sizeof(TCHAR));
+	TCHAR *Decoded = (TCHAR *)appAlloca(((Encoded.Len() / 4 + 1) * 3 + 1) * sizeof(TCHAR));
 	check(Decoded);
 
 	FString Base64Map(TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"));
@@ -222,9 +222,9 @@ bool UWebResponse::ValidWebFile(const FString &Filename)
 {
 FString olddir(GFileManager->GetDefaultDirectory());
 
-	// Never, ever allow a ini file to be sent
+	// Never, ever allow a ini file or the CD key to be sent
 
-	if ( Filename.InStr(".ini")>=0 )
+	if ( Filename.Caps().InStr(TEXT(".INI"))>=0 || Filename.Caps().InStr(TEXT("CDKEY"))>=0 )
 		return false;
 
 	if( IncludePath == TEXT("") )
@@ -262,7 +262,9 @@ FString olddir(GFileManager->GetDefaultDirectory());
 	FString fullpath(GFileManager->GetDefaultDirectory());
 	GFileManager->SetDefaultDirectory(*olddir);
 
-	if (fullpath.Len() < WebRootRealPath.Len() || fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath)
+	// The root itself or something below it, not a neighbour whose name starts the same.
+	const TCHAR Next = fullpath.Len() > WebRootRealPath.Len() ? (*fullpath)[WebRootRealPath.Len()] : 0;
+	if (fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath || (Next && Next != '/' && Next != '\\' && WebRootRealPath.Right(1) != TEXT("/") && WebRootRealPath.Right(1) != TEXT("\\")))
 	{
 		debugf( NAME_Log, TEXT("WebServer: Filename not under web root: %s <-> %s"), *fullpath, *WebRootRealPath );
 		return false;
@@ -606,17 +608,39 @@ void UWebResponse::execGetHTTPExpiration( FFrame& Stack, RESULT_DECL )
 }
 IMPLEMENT_FUNCTION( UWebResponse, INDEX_NONE, execGetHTTPExpiration );
 
+//
+// Lists a map in the log, for mod authors.
+//
+template<class T> static void DumpMap( T& Map )
+{
+	INT Index = 0;
+	for( typename T::TIterator It(Map); It; ++It )
+	{
+		// The log has no room for a page in one line.
+		const FString& Value = It.Value();
+		debugf( TEXT(" %i) '%s' = %s"), Index++, *It.Key(), *Value.Left(1000) );
+		for( INT Pos=1000; Pos<Value.Len(); Pos+=1000 )
+			debugf( TEXT("%s"), *Value.Mid(Pos,1000) );
+	}
+}
+
 void UWebRequest::execDump( FFrame& Stack, RESULT_DECL )
 {
+	guard(UWebRequest::execDump);
 	P_FINISH;
-
+	debugf( TEXT("WebRequest Dump:") );
+	DumpMap( VariableMap );
+	unguard;
 }
 IMPLEMENT_FUNCTION( UWebRequest, INDEX_NONE, execDump )
 
 void UWebResponse::execDump( FFrame& Stack, RESULT_DECL )
 {
+	guard(UWebResponse::execDump);
 	P_FINISH;
-
+	debugf( TEXT("WebResponse Dump:") );
+	DumpMap( ReplacementMap );
+	unguard;
 }
 IMPLEMENT_FUNCTION( UWebResponse, INDEX_NONE, execDump )
 
