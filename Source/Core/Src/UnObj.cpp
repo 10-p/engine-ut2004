@@ -871,6 +871,23 @@ IMPLEMENT_CLASS(UObject);
 -----------------------------------------------------------------------------*/
 
 //
+// The settings file a script package names, by its class or by an object it made: a plain name, for an ini in System.
+// Another one could be a path out of the game folder or one of the game's own files.
+//
+static const TCHAR* SafeConfigName( const TCHAR* Name )
+{
+	const INT Len = appStrlen( Name );
+	UBOOL bSafe = 1;
+	for( INT i=0; i<Len && bSafe; i++ )
+		bSafe = Name[i]!='/' && Name[i]!='\\' && Name[i]!=':' && (Name[i]!='.' || (i==Len-4 && appStricmp( Name+i, TEXT(".ini") )==0));
+	if( bSafe && Len )
+		return Name;
+	debugf( NAME_Warning, TEXT("'%s' is not a name for a settings file"), Name );
+	return TEXT("UnsafeName");
+}
+
+
+//
 // Load configuration.
 //warning: Must be safe on class-default metaobjects.
 //
@@ -1058,9 +1075,9 @@ void UObject::LoadConfig( UBOOL Propagate, UClass* Class, const TCHAR* InFilenam
 	const TCHAR* Filename
 	=	InFilename
 	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
+	:	SafeConfigName( (PerObject && Outer!=GObjTransientPkg)
 	?	(Class->ClassWithin==UObject::StaticClass() && GetOuter()->GetOuter()) ? GetOuter()->GetOuter()->GetName() : GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
+	:	*GetClass()->ClassConfigName );
 
 	// If any of my properties are class variables, then LoadConfig() would also be called for each one of those classes.
 	// Since OrigClass is a static variable, if the value of a class variable is a class different from the current class, 
@@ -1469,12 +1486,9 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 	const TCHAR* Filename
 	=	InFilename
 	?	InFilename
-	:	(PerObject && Outer!=GObjTransientPkg)
+	:	SafeConfigName( (PerObject && Outer!=GObjTransientPkg)
 	?	(Class->ClassWithin==UObject::StaticClass() && GetOuter()->GetOuter()) ? GetOuter()->GetOuter()->GetName() : GetOuter()->GetName()
-	:	*GetClass()->ClassConfigName;
-	const FString OwnFile = appScriptFilename( Filename );
-	if( !InFilename )
-		Filename = *OwnFile;
+	:	*GetClass()->ClassConfigName );
 
 	if ( GDemoPlayback )	// Don't allow save configs when a demo is being replayed
 		return;
@@ -1740,9 +1754,7 @@ void UObject::ClearConfig( UClass* Class, const TCHAR* PropName )
 
 	const INT MaxNameSize = NAME_SIZE * 2;
 	TCHAR Section[MaxNameSize];
-	const TCHAR* InFilename = (PerObject && Outer!=GObjTransientPkg) ? (Class->ClassWithin==UObject::StaticClass() && GetOuter()->GetOuter()) ? GetOuter()->GetOuter()->GetName() : GetOuter()->GetName() : *Class->ClassConfigName;
-	const FString OwnFile = appScriptFilename( InFilename );
-	InFilename = *OwnFile;
+	const TCHAR* InFilename = SafeConfigName( (PerObject && Outer!=GObjTransientPkg) ? (Class->ClassWithin==UObject::StaticClass() && GetOuter()->GetOuter()) ? GetOuter()->GetOuter()->GetName() : GetOuter()->GetName() : *Class->ClassConfigName );
 	// If PerObject, section headers for native classes will look like:
 	//  [ObjectName] ; old way - compatibility with installer
 	// Otherwise, section headers will look like: [ObjectName ClassName]
