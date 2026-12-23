@@ -286,6 +286,11 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
+		if( GKeyCommands>0 )
+		{
+			Ar.Logf( TEXT("RELAUNCH: refused, a key or an alias does not start the game again") );
+			return 1;
+		}
 		if( appServerScripts() )
 		{
 			Ar.Logf( TEXT("RELAUNCH: refused, a server's scripts are loaded") );

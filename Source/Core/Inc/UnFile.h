@@ -156,7 +156,15 @@ CORE_API void* appGetDllExport( void* DllHandle, const TCHAR* ExportName );
 CORE_API void appLaunchURL( const TCHAR* URL, const TCHAR* Parms=NULL, FString* Error=NULL );
 CORE_API UBOOL appIsWebURL( const TCHAR* URL );
 CORE_API UBOOL appServerScripts();
+// Above 0 while the commands of a key or an alias run; for as long as one of these is in scope.
+CORE_API extern INT GKeyCommands;
+struct FKeyCommands
+{
+	FKeyCommands()	{ GKeyCommands++; }
+	~FKeyCommands()	{ GKeyCommands--; }
+};
 CORE_API UBOOL appPackageOpened( const TCHAR* Filename );
+CORE_API UBOOL appIsFolderSetting( const TCHAR* Section, const TCHAR* Key );
 CORE_API UBOOL appKeptSetting( const TCHAR* Section, const TCHAR* Key );
 CORE_API FString appScriptFilename( const TCHAR* InName );
 CORE_API void* appCreateProc( const TCHAR* URL, const TCHAR* Parms );

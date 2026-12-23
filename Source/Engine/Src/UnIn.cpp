@@ -180,6 +180,7 @@ FLOAT* UInput::FindAxisName( AActor* Actor, const TCHAR* ButtonName ) const
 void UInput::ExecInputCommands( const TCHAR* Cmd, FOutputDevice& Ar )
 {
 	guard(UInput::ExecInputCommands);
+	FKeyCommands KeyCommands;
 
     // amb --- alt mode support
     if (bAltMode)

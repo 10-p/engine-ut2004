@@ -2085,8 +2085,6 @@ void UObject::InitClassDefaultObject( UClass* InClass, UBOOL SetOuter )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
-	if( appKeptSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
-		return;
 
 	// Apply to existing objects of the class, with notification.
 	if( Immediate )
@@ -3004,7 +3002,11 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			{
 				while( *Str==' ' )
 					Str++;
-				GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
+				// The folders are set in the settings file only.
+				if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+					Ar.Logf( NAME_ExecWarning, TEXT("%s %s is set in the settings file only"), Class->GetName(), Property->GetName() );
+				else
+					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
 			}
 			else Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
 		}
@@ -3066,8 +3068,11 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			return 1;
 	    }
 
-		if( appKeptSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+		if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+		{
+			Ar.Logf( NAME_ExecWarning, TEXT("%s %s is set in the settings file only"), ObjectName, PropertyName );
 			return 1;
+		}
 
 		while( *Str==' ' )
 			Str++;
