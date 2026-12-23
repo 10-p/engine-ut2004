@@ -4653,14 +4653,15 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	}
 	catch( const TCHAR* Msg )
 	{
-		// Delete the temporary file.
-		GFileManager->Delete( TempFilename );
 		Error->Logf( NAME_Warning, TEXT("%s"), Msg );
 	}
 	if( Linker )
 	{
 		delete Linker;
 	}
+	// Windows cannot delete a file that is still open.
+	if( !Success )
+		GFileManager->Delete( TempFilename );
 	unclock(Time);
 	debugf( NAME_Log, TEXT("Save=%f"), GSecondsPerCycle*1000*Time );
 	if( Success )
