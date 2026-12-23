@@ -318,9 +318,11 @@ UObject* UPackageMap::IndexToObject( INT Index, UBOOL Load )
 				UObject* Result = Info.Linker->ExportMap(Index)._Object;
 				if( !Result && Load )
 				{
+					GIsNetObjectLoad++;
 					UObject::BeginLoad();
 					Result = Info.Linker->CreateExport(Index);
 					UObject::EndLoad();
+					GIsNetObjectLoad--;
 				}
 				return Result;
 			}

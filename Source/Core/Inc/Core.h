@@ -662,6 +662,7 @@ CORE_API extern UBOOL					GEdShowFogInViewports;
 CORE_API extern UBOOL					GEdSelectionLock;
 CORE_API extern UBOOL					GIsClient;
 CORE_API extern UBOOL					GIsNetClient;
+CORE_API extern UBOOL					GIsNetObjectLoad;
 CORE_API extern UBOOL					GIsServer;
 CORE_API extern UBOOL					GIsCriticalError;
 CORE_API extern UBOOL					GIsStarted;

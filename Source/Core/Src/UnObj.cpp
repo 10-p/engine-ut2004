@@ -5803,7 +5803,7 @@ void* UPackage::GetDllExport( const TCHAR* ExportName, UBOOL Checked )
 	#if !__STATIC_LINK
 	if( !DllHandle )
 	{
-		if( Checked && !ParseParam(appCmdLine(),TEXT("nobind")) )
+		if( Checked && !GIsNetObjectLoad && !ParseParam(appCmdLine(),TEXT("nobind")) )
 			appErrorf( LocalizeError(TEXT("NotDll"),TEXT("Core")), GetName(), ExportName );
 		Result = NULL;
 	}
@@ -5815,7 +5815,7 @@ void* UPackage::GetDllExport( const TCHAR* ExportName, UBOOL Checked )
 		#else
 		Result = appGetDllExport( DllHandle, ExportName );
 		#endif
-		if( !Result && Checked && !ParseParam(appCmdLine(),TEXT("nobind")) )
+		if( !Result && Checked && !GIsNetObjectLoad && !ParseParam(appCmdLine(),TEXT("nobind")) )
 			appErrorf( LocalizeError(TEXT("NotInDll"),TEXT("Core")), ExportName, GetName() );
 		if( Result )
 			debugfSlow( NAME_DevBind, TEXT("Found %s in %s%s"), ExportName, GetName(), DLLEXT );

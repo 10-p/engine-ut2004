@@ -913,7 +913,11 @@ void UClass::Bind()
 		}
 		else if( !GIsEditor )
 		{
-			appErrorf( TEXT("Can't bind to native class %s"), GetPathName() );
+			// A class that the other machine named acts as its parent instead.
+			if( GIsNetObjectLoad )
+				debugf( NAME_Warning, TEXT("Can't bind to native class %s"), GetPathName() );
+			else
+				appErrorf( TEXT("Can't bind to native class %s"), GetPathName() );
 		}
 	}
 	if( !ClassConstructor && GetSuperClass() )
@@ -1672,8 +1676,7 @@ void UFunction::Bind()
 		appSprintf( Proc, TEXT("int%sexec%s"), GetOwnerClass()->GetNameCPP(), GetName() );
 		UPackage* ClassPackage = GetOwnerClass()->GetOuterUPackage();
 		Native* Ptr = (Native*)ClassPackage->GetDllExport( Proc, 1 );
-		if( Ptr )
-			Func = *Ptr;
+		Func = Ptr ? *Ptr : &UObject::execUndefined;
 	}
 	unguard;
 }
