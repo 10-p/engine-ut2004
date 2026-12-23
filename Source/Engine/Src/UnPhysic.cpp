@@ -210,7 +210,8 @@ void AActor::setPhysics(BYTE NewPhysics, AActor *NewFloor, FVector NewFloorV)
 
 		if( Physics == PHYS_CinMotion )
 		{
-			((USkeletalMeshInstance*)Mesh->MeshGetInstance(this))->LockRootMotion(2);			
+			if( Mesh && Mesh->IsA(USkeletalMesh::StaticClass()) )
+				((USkeletalMeshInstance*)Mesh->MeshGetInstance(this))->LockRootMotion(2);			
 			// Ensure any large off-root offset is taken care of immediately..
 			physRootMotion(0.0f);
 		}
