@@ -341,6 +341,39 @@ void UObject::execUndefined( FFrame& Stack, RESULT_DECL  )
 	unguardexecSlow;
 }
 
+//
+// An expression read through None: an empty result.
+//
+void FResultType::ClearResult( void* Result, INT ScriptSize ) const
+{
+	if( Value == 2 )
+	{
+		((FString*)Result)->Empty();
+	}
+	else if( Value & 1 )
+	{
+		appMemzero( Result, (INT)(Value >> 2) );
+	}
+	else if( Value )
+	{
+		UProperty* Property = (UProperty*)Value;
+		if( Property->PropertyFlags & CPF_NeedCtorLink )
+		{
+			TArray<BYTE> Zero;
+			Zero.AddZeroed( Property->ElementSize );
+			Property->CopySingleValue( Result, &Zero(0) );
+		}
+		else appMemzero( Result, Property->ElementSize );
+	}
+	else
+	{
+		appMemzero( Result, ScriptSize );
+	}
+}
+
+// The type of what GPropAddr points to when that is an element of a dynamic array: GProperty is then the array.
+static UProperty* GPropElement = NULL;
+
 ///////////////
 // Variables //
 ///////////////
@@ -353,6 +386,7 @@ void UObject::execLocalVariable( FFrame& Stack, RESULT_DECL )
 	checkSlow(Stack.Locals!=NULL);
 	GProperty = (UProperty*)Stack.ReadObject();
 	GPropAddr = Stack.Locals + GProperty->Offset;
+	GPropElement = NULL;
 	GPropObject = NULL;
 
     if( Result )
@@ -368,6 +402,7 @@ void UObject::execInstanceVariable( FFrame& Stack, RESULT_DECL)
 
 	GProperty = (UProperty*)Stack.ReadObject();
 	GPropAddr = (BYTE*)this + GProperty->Offset;
+	GPropElement = NULL;
 	GPropObject = this;
 
     if( Result )
@@ -383,6 +418,7 @@ void UObject::execDefaultVariable( FFrame& Stack, RESULT_DECL )
 
 	GProperty = (UProperty*)Stack.ReadObject();
 	GPropAddr = &GetClass()->Defaults(GProperty->Offset);
+	GPropElement = NULL;
 	GPropObject = NULL;
 	if( Result )
 		GProperty->CopyCompleteValue( Result, GPropAddr );
@@ -403,7 +439,7 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 	if( ClassContext )
 	{
 		Stack.Code += 3;
-		Stack.Step( ClassContext->GetDefaultObject(), Result );
+		Stack.Step( ClassContext->GetDefaultObject(), RESULT_PARAM );
 	}
 	else
 	{
@@ -421,7 +457,7 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 		GPropObject = NULL;
 		GProperty = NULL;
 		if( Result )
-			appMemzero( Result, bSize );
+			ResultType.ClearResult( Result, bSize );
 	}
 	unguardexec;
 }
@@ -538,6 +574,7 @@ void UObject::execDynArrayElement( FFrame& Stack, RESULT_DECL )
 		}
 
 		GPropAddr = (BYTE*)Array->GetData() + Index * ArrayProp->Inner->ElementSize;
+		GPropElement = ArrayProp->Inner;
 
 		// Add scaled offset to base pointer.
 		if( Result )
@@ -655,7 +692,7 @@ void UObject::execBoolVariable( FFrame& Stack, RESULT_DECL )
 	appMemcpy(&Property, Stack.Code, sizeof(INT));
 #endif
 
-	(this->*GNatives[B])( Stack, NULL );
+	(this->*GNatives[B])( Stack, NULL, FResultType() );
 	GProperty = Property;
 	GPropObject = this;
 
@@ -686,6 +723,7 @@ void UObject::execStructMember( FFrame& Stack, RESULT_DECL )
 
 	// Set result.
 	GProperty = Property;
+	GPropElement = NULL;
 	GPropObject = this;
 	if( GPropAddr )
 		GPropAddr += Property->Offset;
@@ -714,6 +752,7 @@ void UObject::execStructMember( FFrame& Stack, RESULT_DECL )
     Stack.Step( this, NULL );
 
     GProperty = Property;
+    GPropElement = NULL;
     GPropObject = this;
     // Set result if required
     if( Result && GPropAddr )
@@ -798,7 +837,8 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 	BYTE SwitchBuffer[1024], Buffer[1024];
 	appMemzero( Buffer,       sizeof(FString) );
 	appMemzero( SwitchBuffer, sizeof(FString) );
-	Stack.Step( Stack.Object, SwitchBuffer );
+	const FResultType BufferType = bSize ? FResultType((INT)sizeof(Buffer)) : FResultType(FResultType::Text);
+	Stack.Step( Stack.Object, SwitchBuffer, BufferType );
 
 	// Check each case clause till we find a match.
 	for( ; ; )
@@ -813,7 +853,7 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 			break;
 
 		// Get case expression.
-		Stack.Step( Stack.Object, Buffer );
+		Stack.Step( Stack.Object, Buffer, BufferType );
 
 		// Compare.
 		if( bSize ? (appMemcmp(SwitchBuffer,Buffer,bSize)==0) : (*(FString*)SwitchBuffer==*(FString*)Buffer) )
@@ -924,16 +964,17 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 	checkSlow(!IsA(UBoolProperty::StaticClass()));
 
 	// Get variable address.
+	static BYTE Crud[1024];//!!temp
 	GPropAddr = NULL;
+	GPropElement = NULL;
 	Stack.Step( Stack.Object, NULL ); // Evaluate variable.
 	if( !GPropAddr )
 	{
 		if (GProperty)
 			Stack.Logf( NAME_Warning, TEXT("Attempt to assign variable through None '%s'"), GProperty->GetName() ); // rjp
 		Stack.Logf( NAME_Warning, TEXT("Attempt to assign variable through None")); // gam
-		static BYTE Crud[1024];//!!temp
 		GPropAddr = Crud;
-		appMemzero( GPropAddr, sizeof(FString) );
+		appMemzero( Crud, sizeof(Crud) );
 	}
 	else if ( GPropObject && GProperty && (GProperty->PropertyFlags & CPF_Net) )
 		GPropObject->NetDirty(GProperty); //FIXME - use object property instead for performance
@@ -955,8 +996,15 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 				ArrayProp->Inner->DestroyValue((BYTE*)Array->GetData() + ArrayProp->Inner->ElementSize*i);
 			Array->Remove(NewSize, Array->Num()-NewSize, ArrayProp->Inner->ElementSize );
 		}
-	} else
-		Stack.Step( Stack.Object, GPropAddr ); // Evaluate expression into variable.
+	}
+	else
+	{
+		// Evaluate expression into variable.
+		if( GPropAddr==Crud || !GProperty )
+			Stack.Step( Stack.Object, GPropAddr, FResultType(GPropAddr==Crud ? (INT)sizeof(Crud) : 0) );
+		else
+			Stack.Step( Stack.Object, GPropAddr, FResultType(GPropElement ? GPropElement : GProperty) );
+	}
 	unguardexecSlow;
 }
 IMPLEMENT_FUNCTION( UObject, EX_Let, execLet );
@@ -1014,7 +1062,7 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 	if( NewContext != NULL && !NewContext->IsPendingKill()) // amb: return None for actors that are about to be deleted
 	{
 		Stack.Code += 3;
-		Stack.Step( NewContext, Result );
+		Stack.Step( NewContext, RESULT_PARAM );
 	}
 	else
 	{
@@ -1035,7 +1083,7 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 		GProperty = NULL;
 		GPropObject = NULL;
 		if( Result )
-			appMemzero( Result, bSize );
+			ResultType.ClearResult( Result, bSize );
 	}
 	unguardexecSlow;
 }
@@ -1050,7 +1098,7 @@ void UObject::execVirtualFunction( FFrame& Stack, RESULT_DECL )
 	guardSlow(UObject::execVirtualFunction);
 
 	// Call the virtual function.
-	CallFunction( Stack, Result, FindFunctionChecked(Stack.ReadName()) );
+	CallFunction( Stack, RESULT_PARAM, FindFunctionChecked(Stack.ReadName()) );
 
 	unguardexecSlow;
 }
@@ -1061,7 +1109,7 @@ void UObject::execFinalFunction( FFrame& Stack, RESULT_DECL )
 	guardSlow(UObject::execFinalFunction);
 
 	// Call the final function.
-	CallFunction( Stack, Result, (UFunction*)Stack.ReadObject() );
+	CallFunction( Stack, RESULT_PARAM, (UFunction*)Stack.ReadObject() );
 
 	unguardexecSlow;
 }
@@ -1072,7 +1120,7 @@ void UObject::execGlobalFunction( FFrame& Stack, RESULT_DECL )
 	guardSlow(UObject::execGlobalFunction);
 
 	// Call global version of virtual function.
-	CallFunction( Stack, Result, FindFunctionChecked(Stack.ReadName(),1) );
+	CallFunction( Stack, RESULT_PARAM, FindFunctionChecked(Stack.ReadName(),1) );
 
 	unguardexecSlow;
 }
@@ -1097,9 +1145,9 @@ void UObject::execDelegateFunction( FFrame& Stack, RESULT_DECL )
 		Delegate->FunctionName = NAME_None;
 	}
 	if( Delegate->Object )
-		Delegate->Object->CallFunction( Stack, Result, Delegate->Object->FindFunctionChecked(Delegate->FunctionName) );	
+		Delegate->Object->CallFunction( Stack, RESULT_PARAM, Delegate->Object->FindFunctionChecked(Delegate->FunctionName) );	
 	else
-		CallFunction( Stack, Result, FindFunctionChecked(DelegateName) );
+		CallFunction( Stack, RESULT_PARAM, FindFunctionChecked(DelegateName) );
 	unguardexec;
 	//unguardexecSlow;
 }
@@ -1337,7 +1385,7 @@ void UObject::execPrimitiveCast( FFrame& Stack, RESULT_DECL )
 	guardSlow(UObject::execPrimitiveCast);
 
 	INT B = *(Stack.Code)++;
-	(Stack.Object->*GCasts[B])( Stack, Result );
+	(Stack.Object->*GCasts[B])( Stack, RESULT_PARAM );
 
 	unguardexecSlow;
 }
@@ -4223,7 +4271,7 @@ void UObject::execHighNative##n( FFrame& Stack, RESULT_DECL ) \
 { \
 	guardSlow(UObject::execHighNative##n); \
 	BYTE B = *Stack.Code++; \
-	(this->*GNatives[ n*0x100 + B ])( Stack, Result ); \
+	(this->*GNatives[ n*0x100 + B ])( Stack, RESULT_PARAM ); \
 	unguardexecSlow; \
 } \
 IMPLEMENT_FUNCTION( UObject, 0x60 + n, execHighNative##n );
@@ -4908,7 +4956,7 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 	if( Function->iNative )
 	{
 		// Call native final function.
-		(this->*Function->Func)( Stack, Result );
+		(this->*Function->Func)( Stack, RESULT_PARAM );
 	}
 	else if( Function->FunctionFlags & FUNC_Native )
 	{
@@ -4917,7 +4965,7 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 		if( !ProcessRemoteFunction( Function, Buffer, &Stack ) )
 		{
 			// Call regular native function.
-			(this->*Function->Func)( Stack, Result );
+			(this->*Function->Func)( Stack, RESULT_PARAM );
 		}
 		else
 		{
@@ -4945,7 +4993,7 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 
 		// Execute the code.
             if( !SkipIt )
-                ProcessInternal( NewStack, Result );
+                ProcessInternal( NewStack, RESULT_PARAM );
         }
         else // Parameters and/or locals
         {
@@ -4990,7 +5038,7 @@ void UObject::CallFunction( FFrame& Stack, RESULT_DECL, UFunction* Function )
 
 		// Execute the code.
 		if( !SkipIt )
-			ProcessInternal( NewStack, Result );
+			ProcessInternal( NewStack, RESULT_PARAM );
 
 		// Copy back outparms.
 		while( --Out >= Outs )
@@ -5035,7 +5083,7 @@ void UObject::ProcessInternal( FFrame& Stack, RESULT_DECL )
 		while( *Stack.Code != EX_Return )
 			Stack.Step( Stack.Object, Buffer );
 		Stack.Code++;
-		Stack.Step( Stack.Object, Result );
+		Stack.Step( Stack.Object, RESULT_PARAM );
 
 		//DEBUGGER: Necessary for the call stack. Grab an optional 'PREVSTACK' debug info.
 		if ( *Stack.Code == EX_DebugInfo )
@@ -5079,7 +5127,7 @@ void UObject::ProcessEvent( UFunction* Function, void* Parms, void* UnusedResult
 	appMemzero( NewStack.Locals+Function->ParmsSize, Function->PropertiesSize-Function->ParmsSize );
 
 	// Call native function or UObject::ProcessInternal.
-	(this->*Function->Func)( NewStack, NewStack.Locals+Function->ReturnValueOffset );
+	(this->*Function->Func)( NewStack, NewStack.Locals+Function->ReturnValueOffset, FResultType() );
 
 	// Copy everything back.
 	appMemcpy( Parms, NewStack.Locals, Function->ParmsSize );

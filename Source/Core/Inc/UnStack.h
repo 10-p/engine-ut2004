@@ -7,6 +7,7 @@
 =============================================================================*/
 
 class UStruct;
+class UProperty;
 
 /*-----------------------------------------------------------------------------
 	Constants & types.
@@ -18,9 +19,30 @@ enum {MAX_CONST_SIZE			= 16 *sizeof(TCHAR) };
 enum {MAX_FUNC_PARMS			= 16                };
 
 //
+// What Result points to, for an expression read through None: it clears its result. The size in the compiled
+// script is that of the 32-bit game, 4 for an object reference, and 0 for text and dynamic arrays.
+//
+class CORE_API FResultType
+{
+public:
+	enum EText { Text };
+
+	FResultType()                          : Value( 0 ) {}                          // Only the script's size is known.
+	explicit FResultType( INT Size )       : Value( ((PTRINT)Size << 2) | 1 ) {}    // Plain data.
+	explicit FResultType( EText )          : Value( 2 ) {}                          // An FString.
+	explicit FResultType( UProperty* InProperty ) : Value( (PTRINT)InProperty ) {}  // One value of a property.
+
+	void ClearResult( void* Result, INT ScriptSize ) const;
+
+private:
+	PTRINT Value;
+};
+
+//
 // UnrealScript intrinsic return value declaration.
 //
-#define RESULT_DECL void*const Result
+#define RESULT_DECL  void*const Result, const FResultType ResultType
+#define RESULT_PARAM Result, ResultType
 
 //
 // guardexec mechanism for script debugging.
@@ -230,7 +252,7 @@ struct CORE_API FFrame : public FOutputDevice
 	FFrame( UObject* InObject, UStruct* InNode, INT CodeOffset, void* InLocals );
 
 	// Functions.
-	void Step( UObject* Context, RESULT_DECL );
+	void Step( UObject* Context, void*const Result, const FResultType ResultType=FResultType() );
 	void Serialize( const TCHAR* V, enum EName Event );
 	INT ReadInt();
 	UObject* ReadObject();
