@@ -405,7 +405,7 @@ UBOOL UOpenGLRenderDevice::Init()
 			// Only call it once as succeeding calls will 'fail'.
 			debugf( TEXT("binding %s"), *OpenGLLibName );
 			if ( SDL_GL_LoadLibrary( appToAnsi(*OpenGLLibName) ) == -1 )
-				appErrorf( appFromAnsi(SDL_GetError()) );
+				appErrorf( TEXT("%s"), appFromAnsi(SDL_GetError()) );
 			GLLoaded = true;
 		}
 

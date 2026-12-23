@@ -24,7 +24,7 @@ public:
 #if _DEBUG && !_XBOX
 		// Just display info and break the debugger.
   		debugf( NAME_Critical, TEXT("appError called while debugging:") );
-		debugf( NAME_Critical, Msg );
+		debugf( NAME_Critical, TEXT("%s"), Msg );
 		UObject::StaticShutdownAfterError();
 
 		if( appIsDebuggerPresent() )
@@ -90,7 +90,7 @@ public:
 				const TCHAR*	LinePtr = *BugReportString;
 
 				while(ParseLine(&LinePtr,Line))
-					debugf(*Line);
+					debugf(TEXT("%s"), *Line);
 			}
 #endif
 
