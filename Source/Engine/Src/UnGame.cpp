@@ -4060,6 +4060,11 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 void UGameEngine::SaveGame( INT Position )
 {
 	guard(UGameEngine::SaveGame);
+	if( GIsNetClient || (appServerScripts() && (CastChecked<UPackage>(GLevel->GetOuter())->PackageFlags & PKG_Unsecure)) )
+	{
+		debugf( NAME_Warning, TEXT("SaveGame: a server's level is not saved") );
+		return;
+	}
 
 	debugf(TEXT("SAVE GAME!"));
 	((ALevelInfo*)GLevel->Actors(0))->bIsSaveGame = true;  // for next time the level is loaded

@@ -286,6 +286,11 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
+		if( appServerScripts() )
+		{
+			Ar.Logf( TEXT("RELAUNCH: refused, a server's scripts are loaded") );
+			return 1;
+		}
 		debugf( TEXT("Relaunch: %s"), Cmd );
 		GConfig->Flush( 0 );
 #ifdef _XBOX
@@ -833,6 +838,14 @@ static TCHAR *urlParmsOnExit = NULL;
 void appLaunchURL( const TCHAR* URL, const TCHAR* Parms, FString* Error )
 {
 	guard(appLaunchURL);
+	// Web pages, and the game's own programs while no server's scripts are loaded.
+	if( !appIsWebURL(URL) && (appServerScripts() || appStrchr(URL,':')) )
+	{
+		debugf( NAME_Warning, TEXT("Not opening %s: not a web address"), URL );
+		if( Error )
+			*Error = LocalizeError(TEXT("UrlFailed"),TEXT("Core"));
+		return;
+	}
 #ifndef _XBOX
 
     #ifdef _WIN64

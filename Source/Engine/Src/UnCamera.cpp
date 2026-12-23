@@ -346,7 +346,7 @@ static void TakeScreenshot( UViewport* Viewport, const TCHAR* Cmd )
 	GConfig->GetInt(TEXT("Screenshots"),TEXT("ShotCount"),ShotCount,TEXT("User.ini"));
 
 	ShotName = ShotName.Replace(TEXT("%c"), *FString::Printf(TEXT("%05i"),ShotCount));
-	ShotName = FString::Printf(TEXT("%s\\%s"),*ShotDir,*ShotName);
+	ShotName = FString::Printf(TEXT("%s\\%s"),*ShotDir,*appScriptFilename(*ShotName));
 
 	appCreateBitmap( *ShotName, Viewport->SizeX, Viewport->SizeY, (DWORD*) Buf, GFileManager );
 

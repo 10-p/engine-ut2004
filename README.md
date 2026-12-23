@@ -24,7 +24,7 @@ Requires assets from a retail UT2004 install. Every preset, option and driver: [
 * GCC/Clang portability: builds with current GCC, Clang (Emscripten, NDK) and MinGW.
 * Save games: the stock `SAVEGAME`/`LOADGAME`, saved in the game folder's `Save` directory (on the web, persisted by the host).
 * Languages: the stock `[Engine.Engine] Language` key, also settable from the command line with `-ini:`.
-* Network input: packets, control texts, downloaded packages and server-browser replies are checked before use, and bad data drops the packet or its connection. On a server's level scripts cannot start programs (`RELAUNCH`, addresses other than http and https) or choose the folder of a log or a demo. New connections from one address are limited by `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (5; below 0 no limit).
+* Network input: packets, control texts, downloaded packages and server-browser replies are checked before use, and bad data drops the packet or its connection. On a server's level, and once a package that a server sent is loaded until the game ends, scripts cannot start programs (`RELAUNCH`, addresses other than http and https) or run commandlets, choose the folder of a file they write, move a cached package or change the System's settings, and a server's level is not saved. New connections from one address are limited by `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (5; below 0 no limit).
 
 The full list, with the medium and small changes, is in the frontend's change inventory
 (`<repo>/../unreal-frontend-arch-private/docs/14-change-inventory.md`).

@@ -2150,17 +2150,68 @@ CORE_API UBOOL appIsWebURL( const TCHAR* URL )
 }
 
 //
-// A file name given by a script: on a server's level it names a file, not a folder.
+// Whether scripts that a server sent may be running: on its level, and once a package it sent was opened until the game
+// ends. They start no programs and choose no folders. A dedicated server has none.
+//
+static UBOOL GServerPackageOpened = 0;
+CORE_API UBOOL appServerScripts()
+{
+	return GIsNetClient || (GIsClient && GServerPackageOpened);
+}
+
+//
+// A package's file was opened; whether a server sent it. Those files are known by their names, whatever the path: the
+// cache's extension, or a download's own.
+//
+CORE_API UBOOL appPackageOpened( const TCHAR* Filename )
+{
+	guard(appPackageOpened);
+	const TCHAR* Name = Filename;
+	for( const TCHAR* C=Filename; *C; C++ )
+		if( *C=='\\' || *C=='/' )
+			Name = C+1;
+	const FString Caps = FString(Name).Caps();
+	if( Caps.InStr(TEXT(".UXX"))==-1 && Caps.InStr(TEXT(".TMP"))==-1 && (!GSys || !GSys->CacheExt.Len() || Caps.InStr(*GSys->CacheExt.Caps())==-1) )
+		return 0;
+	if( !GServerPackageOpened )
+		debugf( TEXT("%s came from a server: scripts start no programs and choose no folders until the game ends"), Name );
+	GServerPackageOpened = 1;
+	return 1;
+	unguard;
+}
+
+//
+// Whether a setting keeps its value: while a server's scripts may run, the ones that name folders and files to write.
+//
+CORE_API UBOOL appKeptSetting( const TCHAR* Section, const TCHAR* Key )
+{
+	if( !appServerScripts() || appStricmp( Section, TEXT("Core.System") ) )
+		return 0;
+	static UBOOL Logged = 0;
+	if( !Logged )
+		debugf( NAME_Warning, TEXT("Not changing %s %s: a server's scripts are loaded"), Section, Key );
+	Logged = 1;
+	return 1;
+}
+
+//
+// A file name given by a script: one that a server sent names a file, not a folder.
 //
 CORE_API FString appScriptFilename( const TCHAR* InName )
 {
 	guard(appScriptFilename);
 	FString Name = InName;
-	if( GIsNetClient )
-		for( INT i=0; i<Name.Len(); i++ )
-			if( (*Name)[i]=='\\' || (*Name)[i]=='/' || (*Name)[i]==':' )
-				((TCHAR*)(*Name))[i] = '_';
-	return Name;
+	if( !appServerScripts() )
+		return Name;
+	UBOOL Dots = 1;	// (dots alone are a folder)
+	for( INT i=0; i<Name.Len(); i++ )
+	{
+		if( (*Name)[i]=='\\' || (*Name)[i]=='/' || (*Name)[i]==':' )
+			((TCHAR*)(*Name))[i] = '_';
+		if( (*Name)[i]!='.' && (*Name)[i]!=' ' )
+			Dots = 0;
+	}
+	return Dots ? FString(TEXT("_")) : Name;
 	unguard;
 }
 

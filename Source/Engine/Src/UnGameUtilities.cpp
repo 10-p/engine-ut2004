@@ -158,6 +158,11 @@ void AActor::execMoveCacheEntry( FFrame& Stack, RESULT_DECL )
 	P_FINISH;
 
 	*(UBOOL*)Result = 0;
+	if( appServerScripts() )
+	{
+		debugf( NAME_Warning, TEXT("MoveCacheEntry: refused, a server's scripts are loaded") );
+		return;
+	}
 	TCHAR IniName[256], OrigFilename[256];
 	FConfigCacheIni CacheIni;
 	appSprintf( IniName, TEXT("%s") PATH_SEPARATOR TEXT("cache.ini"), *GSys->CachePath );

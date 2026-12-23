@@ -1514,6 +1514,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 			if ( !PerObject )
 				appStrncpy(Section, BaseClass->GetPathName(), MaxNameSize );
 //			const TCHAR*    Section = PerObject ? GetName() : (It->PropertyFlags & CPF_GlobalConfig) ? It->GetOwnerClass()->GetPathName() : GetClass()->GetPathName();
+			if( appKeptSetting( Section, It->GetName() ) )
+				continue;
 			UArrayProperty* Array   = Cast<UArrayProperty>( *It );
 			UMapProperty*   Map     = Cast<UMapProperty>( *It );
 			if( Array )
@@ -1606,6 +1608,8 @@ void UObject::SaveConfig( DWORD Flags, const TCHAR* InFilename )
 void UObject::ResetConfig( UClass* Class, const TCHAR* PropName )
 {
 	guard(UObject::ResetConfig);
+	if( appKeptSetting( Class->GetPathName(), TEXT("") ) )
+		return;
 	FString DefaultFilename, SrcFilename;
 
 	check(Class!=NULL);
@@ -1762,6 +1766,8 @@ void UObject::ClearConfig( UClass* Class, const TCHAR* PropName )
 		}
 	}
 	else appStrncpy( Section, (Prop&&(Prop->PropertyFlags&CPF_GlobalConfig)) ? Prop->GetOwnerClass()->GetPathName():Class->GetPathName(), MaxNameSize );
+	if( appKeptSetting( Section, PropName ? PropName : TEXT("") ) )
+		return;
 
 	// Add .ini extension.
 	TCHAR Filename [256];
@@ -2079,6 +2085,8 @@ void UObject::InitClassDefaultObject( UClass* InClass, UBOOL SetOuter )
 void UObject::GlobalSetProperty( const TCHAR* Value, UClass* Class, UProperty* Property, INT Offset, UBOOL Immediate )
 {
 	guard(UObject::GlobalSetProperty);
+	if( appKeptSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+		return;
 
 	// Apply to existing objects of the class, with notification.
 	if( Immediate )
@@ -3057,6 +3065,9 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			Ar.Logf( NAME_ExecWarning, TEXT("Unrecognized property %s"), PropertyName );
 			return 1;
 	    }
+
+		if( appKeptSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+			return 1;
 
 		while( *Str==' ' )
 			Str++;
@@ -4287,6 +4298,12 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	guard(UObject::SavePackage);
 	check(InOuter);
 	check(Filename);
+	// (Base: the level of a saved game)
+	if( appServerScripts() && !GIsEditor && ((GIsNetClient && Base) || (InOuter->IsA(UPackage::StaticClass()) && (((UPackage*)InOuter)->PackageFlags & PKG_Unsecure))) )
+	{
+		debugf( NAME_Warning, TEXT("Not saving %s: it is a server's"), InOuter->GetName() );
+		return 0;
+	}
 	DWORD Time=0; clock(Time);
 
 	// Tag parent flags.
@@ -5755,7 +5772,8 @@ void UCommandlet::execMain( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Parms);
 	P_FINISH;
 
-	*(INT*)Result = Main( *Parms );
+	// (the commandlets are tools that write files)
+	*(INT*)Result = appServerScripts() ? 1 : Main( *Parms );
 
 	unguardexecSlow;
 }

@@ -312,6 +312,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	guard(ULinkerLoad::ULinkerLoad);
 
 	Loader = GFileManager->CreateFileReader( InFilename, 0, GError );
+	const UBOOL ServerSent = Loader && appPackageOpened( InFilename );
 	if( !Loader )
 #if UE_FAIL_SOFT_LOAD
 	{
@@ -397,7 +398,7 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 	ArVer = Summary.GetFileVersion();
 	ArLicenseeVer = Summary.GetFileVersionLicensee();
 	if( Cast<UPackage>(LinkerRoot) )
-		Cast<UPackage>(LinkerRoot)->PackageFlags = Summary.PackageFlags;
+		Cast<UPackage>(LinkerRoot)->PackageFlags = (Summary.PackageFlags & ~PKG_Unsecure) | (ServerSent ? PKG_Unsecure : 0);
 	unguard;
 
 	// Validate the summary.
