@@ -95,7 +95,7 @@ public:
 	{
 		// Print the error before the throw: if nothing catches it, this line is the only trace of it.
 		printf("[ENGINE-ERROR] %s\n", appToAnsi(V));
-		throw( V );
+		appThrowf( TEXT("%s"), V );	// The text can be in the caller's frame.
 	}
 } ThrowOut;
 
