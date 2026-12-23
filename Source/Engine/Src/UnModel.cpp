@@ -160,6 +160,8 @@ void UModel::Serialize( FArchive& Ar )
 	Super::Serialize( Ar );
 
 	Ar << Vectors << Points << Nodes << Surfs << Verts << NumSharedSides << NumZones;
+	if( Ar.IsLoading() && (NumZones<0 || NumZones>FBspNode::MAX_ZONES) )
+		appThrowf( TEXT("%s has %i zones"), GetFullName(), NumZones );	// (more than the table has)
 	for( INT i=0; i<NumZones; i++ )
 		Ar << Zones[i];
 	Ar << Polys;
@@ -184,6 +186,21 @@ void UModel::Serialize( FArchive& Ar )
 	}
 
 	Ar << Bounds << LeafHulls << Leaves << Lights;
+	if( Ar.IsLoading() )
+	{
+		// A node lies on a surface of the model. A zone past the table is no zone.
+		for( INT i=0; i<Nodes.Num(); i++ )
+		{
+			if( !Surfs.IsValidIndex( Nodes(i).iSurf ) )
+				appThrowf( TEXT("%s has a node without a surface"), GetFullName() );
+			for( INT j=0; j<2; j++ )
+				if( Nodes(i).iZone[j]>=FBspNode::MAX_ZONES )
+					Nodes(i).iZone[j] = 0;
+		}
+		for( INT i=0; i<Leaves.Num(); i++ )
+			if( Leaves(i).iZone<0 || Leaves(i).iZone>=FBspNode::MAX_ZONES )
+				Leaves(i).iZone = 0;
+	}
 	Ar << RootOutside << Linked;
 
 	if(Ar.Ver() < 92)
