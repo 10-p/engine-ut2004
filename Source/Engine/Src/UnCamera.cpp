@@ -197,6 +197,21 @@ void UViewport::Destroy()
 	if( GetOuterUClient()->Engine->Audio && GetOuterUClient()->Engine->Audio->GetViewport()==this )
 		GetOuterUClient()->Engine->Audio->SetViewport( NULL );
 
+	// Shut down rendering while the window and its graphics context still exist.
+	guard(DeleteRenDev);
+	if( RenDev )
+	{
+		if( RenDev != GetOuterUClient()->Engine->GRenDev ) 
+		{
+			RenDev->Exit(this);
+			delete RenDev;
+		}
+		else
+			RenDev->Flush(this);
+		RenDev = NULL;
+	}
+	unguard;
+
 	// Close the viewport window.
 	guard(CloseWindow);
 	CloseWindow();
@@ -216,21 +231,6 @@ void UViewport::Destroy()
 	// Delete the canvas.
 	guard(DeleteCanvas);
 	delete Canvas;
-	unguard;
-
-	// Shut down rendering.
-	guard(DeleteRenDev);
-	if( RenDev )
-	{
-		if( RenDev != GetOuterUClient()->Engine->GRenDev ) 
-		{
-			RenDev->Exit(this);
-			delete RenDev;
-		}
-		else
-			RenDev->Flush(this);
-		RenDev = NULL;
-	}
 	unguard;
 
 	// Remove from viewport list.

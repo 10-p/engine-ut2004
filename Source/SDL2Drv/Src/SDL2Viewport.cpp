@@ -571,7 +571,6 @@ USDL2Viewport::USDL2Viewport()
 void USDL2Viewport::Destroy()
 {
     guard(USDL2Viewport::Destroy);
-    CloseWindow();
     delete InputTest;
     InputTest = NULL;
     Super::Destroy();
