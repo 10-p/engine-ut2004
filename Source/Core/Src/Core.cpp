@@ -133,6 +133,7 @@ CORE_API FFileManager*			GFileManager=&FileError;		/* File manager */
 CORE_API USystem*				GSys=NULL;						/* System control code */
 CORE_API UProperty*				GProperty;						/* Property for UnrealScript interpretter */
 CORE_API BYTE*					GPropAddr;						/* Property address for UnrealScript interpreter */
+CORE_API void*					GNoneResult;					/* The last result that was read through None (UnCorSc.cpp) */
 CORE_API UObject*				GPropObject;					/* Object with Property for UnrealScript interpreter */
 CORE_API DWORD					GRuntimeUCFlags=0;				/* Property for storing flags between calls to bytecode functions */
 CORE_API USubsystem*			GWindowManager=NULL;			/* Window update routine called once per tick */

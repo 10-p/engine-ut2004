@@ -41,28 +41,28 @@ BYTE CORE_API GRegisterCast( INT CastCode, const Native& Func );
 //
 // Macros for grabbing parameters for native functions.
 //
-#define P_GET_UBOOL(var)              DWORD var=0;                         Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_UBOOL_OPTX(var,def)     DWORD var=def;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_STRUCT(typ,var)         typ   var;                           Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_STRUCT_OPTX(typ,var,def)typ   var=def;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
+#define P_GET_UBOOL(var)              DWORD var=0;                         Stack.Step( Stack.Object, &var    );
+#define P_GET_UBOOL_OPTX(var,def)     DWORD var=def;                       Stack.Step( Stack.Object, &var    );
+#define P_GET_STRUCT(typ,var)         typ   var;                           Stack.Step( Stack.Object, &var    );
+#define P_GET_STRUCT_OPTX(typ,var,def)typ   var=def;                       Stack.Step( Stack.Object, &var    );
 #define P_GET_STRUCT_REF(typ,var)     typ   var##T; GPropAddr=0;           Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); typ*     var = GPropAddr ? (typ    *)GPropAddr:&var##T;
-#define P_GET_INT(var)                INT   var=0;                         Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_INT_OPTX(var,def)       INT   var=def;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
+#define P_GET_INT(var)                INT   var=0;                         Stack.Step( Stack.Object, &var    );
+#define P_GET_INT_OPTX(var,def)       INT   var=def;                       Stack.Step( Stack.Object, &var    );
 #define P_GET_INT_REF(var)            INT   var##T=0; GPropAddr=0;         Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); INT*     var = GPropAddr ? (INT    *)GPropAddr:&var##T;
-#define P_GET_FLOAT(var)              FLOAT var=0.f;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_FLOAT_OPTX(var,def)     FLOAT var=def;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
+#define P_GET_FLOAT(var)              FLOAT var=0.f;                       Stack.Step( Stack.Object, &var    );
+#define P_GET_FLOAT_OPTX(var,def)     FLOAT var=def;                       Stack.Step( Stack.Object, &var    );
 #define P_GET_FLOAT_REF(var)          FLOAT var##T=0.f; GPropAddr=0;       Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); FLOAT*   var = GPropAddr ? (FLOAT  *)GPropAddr:&var##T;
-#define P_GET_BYTE(var)               BYTE  var=0;                         Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_BYTE_OPTX(var,def)      BYTE  var=def;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
+#define P_GET_BYTE(var)               BYTE  var=0;                         Stack.Step( Stack.Object, &var    );
+#define P_GET_BYTE_OPTX(var,def)      BYTE  var=def;                       Stack.Step( Stack.Object, &var    );
 #define P_GET_BYTE_REF(var)           BYTE  var##T=0; GPropAddr=0;         Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); BYTE*    var = GPropAddr ? (BYTE   *)GPropAddr:&var##T;
-#define P_GET_NAME(var)               FName var=NAME_None;                 Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_NAME_OPTX(var,def)      FName var=def;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
+#define P_GET_NAME(var)               FName var=NAME_None;                 Stack.Step( Stack.Object, &var    );
+#define P_GET_NAME_OPTX(var,def)      FName var=def;                       Stack.Step( Stack.Object, &var    );
 #define P_GET_NAME_REF(var)           FName var##T=NAME_None; GPropAddr=0; Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); FName*   var = GPropAddr ? (FName  *)GPropAddr:&var##T;
 #define P_GET_STR(var)                FString var;                         Stack.Step( Stack.Object, &var    );
-#define P_GET_STR_OPTX(var,def)       FString var(def);                    Stack.Step( Stack.Object, &var, FResultType(FResultType::Text) );
+#define P_GET_STR_OPTX(var,def)       FString var(def); GNoneResult=NULL;  Stack.Step( Stack.Object, &var    ); if( GNoneResult==&var )var.Empty(); GNoneResult=NULL;
 #define P_GET_STR_REF(var)            FString var##T; GPropAddr=0;         Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); FString* var = GPropAddr ? (FString*)GPropAddr:&var##T;
-#define P_GET_OBJECT(cls,var)         cls*  var=NULL;                      Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
-#define P_GET_OBJECT_OPTX(cls,var,def)cls*  var=def;                       Stack.Step( Stack.Object, &var, FResultType((INT)sizeof(var)) );
+#define P_GET_OBJECT(cls,var)         cls*  var=NULL;                      Stack.Step( Stack.Object, &var    );
+#define P_GET_OBJECT_OPTX(cls,var,def)cls*  var=def; GNoneResult=NULL;     Stack.Step( Stack.Object, &var    ); if( GNoneResult==&var )var=NULL; GNoneResult=NULL;
 #define P_GET_OBJECT_REF(cls,var)     cls*  var##T=NULL; GPropAddr=0;      Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); cls**    var = GPropAddr ? (cls   **)GPropAddr:&var##T;
 #define P_GET_ARRAY_REF(typ,var)      typ   var##T[256]; GPropAddr=0;      Stack.Step( Stack.Object,  var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); typ*     var = GPropAddr ? (typ    *)GPropAddr: var##T;
 // rjp --
@@ -121,11 +121,11 @@ inline FFrame::FFrame( UObject* InObject, UStruct* InNode, INT CodeOffset, void*
 ,	Code		(&InNode->Script(CodeOffset))
 ,	Locals		((BYTE*)InLocals)
 {}
-FORCEINLINE void FFrame::Step( UObject* Context, void*const Result, const FResultType ResultType )
+FORCEINLINE void FFrame::Step( UObject* Context, RESULT_DECL )
 {
 	guardSlow(FFrame::Step);
 	INT B = *Code++;
-	(Context->*GNatives[B])( *this, RESULT_PARAM );
+	(Context->*GNatives[B])( *this, Result );
 	unguardfSlow(( TEXT("(%s @ %s : %04X)"), Object->GetFullName(), Node->GetFullName(), Code - &Node->Script(0) ));
 }
 inline INT FFrame::ReadInt()
