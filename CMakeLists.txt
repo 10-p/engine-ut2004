@@ -117,17 +117,6 @@ elseif(TARGET_IS_X86 AND NOT MSVC AND NOT UE_ALLOW_64BIT)
 endif()
 message(STATUS "Pointer width: ${UE_PTR_BYTES} bytes")
 
-# Android arm64-v8a without AdvSIMD, for the emulator only: its ARM translation (libndk_translation) has no AdvSIMD
-# scalar float-to-integer conversion (fcvtzs Sd, Sn), which clang emits for float round trips; +nosimd keeps the FP
-# unit and the ABI. In CMAKE_<LANG>_FLAGS before the fetched libraries, so SDL2, OpenAL Soft and gl4es get it too.
-# astc-encoder and OpenAL Soft's pffft pick their NEON code by __aarch64__ rather than __ARM_NEON, so each is told.
-option(UE_ANDROID_ARM64_NOSIMD "Android arm64-v8a, for the emulator only: -march=armv8-a+nosimd for every module (Gradle's -Parm64NoSimd)" OFF)
-if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a" AND UE_ANDROID_ARM64_NOSIMD)
-  string(APPEND CMAKE_C_FLAGS " -march=armv8-a+nosimd")
-  string(APPEND CMAKE_CXX_FLAGS " -march=armv8-a+nosimd -DASTCENC_NEON=0 -DPFFFT_SIMD_DISABLE")
-  message(STATUS "UE_ANDROID_ARM64_NOSIMD: arm64-v8a without AdvSIMD (-march=armv8-a+nosimd)")
-endif()
-
 # x86 Linux and Windows build 32-bit by default (-m32); -DUE_ALLOW_64BIT=ON builds x86_64 (the native64
 # and windows64 presets). 32-bit is the default because Pixomatic exists only for it (the prebuilts are
 # i386-only on both platforms, with no source) and because it is the ktrace control arm. The web is
