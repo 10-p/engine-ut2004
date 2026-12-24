@@ -796,8 +796,7 @@ void UActorChannel::SetChannelActor( AActor* InActor )
 			}
 			else
 			{
-				// More is waiting than the buffer holds: the two sides cannot be brought back in step.
-				Connection->State = USOCK_Closed;
+						Connection->State = USOCK_Closed;
 				break;
 			}
 		}
@@ -1655,7 +1654,6 @@ void UVoiceChannel::SendStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketType 
 	FOutBunch Bunch( this, 0 );
 	if( Bunch.IsError() )
 	{
-		// More is waiting than the buffer holds: the two sides cannot be brought back in step.
 		Connection->State = USOCK_Closed;
 		return;
 	}

@@ -11,9 +11,9 @@ Revision history:
 #include "Core.h"
 #define PACKETSIZE 512
 
-// A frame time past this, or below zero, is a damaged file's.
+// The longest frame time, in seconds.
 static const FLOAT MaxDemoFrameTime = 100.f;
-// The longest wait for a frame, in seconds: nothing else runs meanwhile.
+// The longest wait for a frame, in seconds.
 static const DOUBLE MaxDemoFrameWait = 2.0;
 
 /*-----------------------------------------------------------------------------
@@ -549,7 +549,7 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				else if( ServerConnection->Actor )
 					ServerConnection->Actor->eventClientMessage( *FString::Printf(TEXT("Demo %s ended: %d frames in %f seconds"), *DemoFilename, FrameNum-InitialFrameStart, Seconds ), NAME_None );//!!localize!!
 
-				if( Loop && Notify->NotifyGetLevel() )	// (without a level the demo ended before it began)
+				if( Loop && Notify->NotifyGetLevel() )
 					GetLevel()->Exec( *(FString(TEXT("DEMOPLAY "))+(*LoopURL.String())), *GLog );
 				return;
 			}

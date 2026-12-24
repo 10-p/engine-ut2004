@@ -47,7 +47,7 @@ void UDemoPlayPendingLevel::NotifyReceivedText( UNetConnection* Connection, cons
 	//debugf( TEXT("DemoPlayPendingLevel received: %s"), Text );
 	if( Success )
 	{
-		// The list of packages is final: a download points into it.
+		// The list of packages is final.
 	}
 	else if( ParseCommand( &Text, TEXT("USES") ) )
 	{
