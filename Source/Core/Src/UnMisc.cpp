@@ -2161,6 +2161,24 @@ CORE_API UBOOL appServerScripts()
 }
 
 //
+// Whether an object of a class that a server sent is still there.
+//
+CORE_API UBOOL appServerObjects()
+{
+	guard(appServerObjects);
+	for( TObjectIterator<UObject> It; It; ++It )
+	{
+		UObject* Package = It->GetClass();
+		while( Package->GetOuter() )
+			Package = Package->GetOuter();
+		if( Package->IsA(UPackage::StaticClass()) && (((UPackage*)Package)->PackageFlags & PKG_Unsecure) && !It->IsPendingKill() )
+			return 1;
+	}
+	return 0;
+	unguard;
+}
+
+//
 // A package's file was opened; whether a server sent it. Those files are known by their names, whatever the path: the
 // cache's extension, or a download's own.
 //
@@ -2221,6 +2239,57 @@ CORE_API FString appScriptFilename( const TCHAR* InName )
 			Dots = 0;
 	}
 	return Dots ? FString(TEXT("_")) : Name;
+	unguard;
+}
+
+//
+// Whether a name is a file's or a folder's alone.
+//
+static UBOOL IsPlainName( const TCHAR* Name )
+{
+	UBOOL Dots = 1;
+	for( const TCHAR* C=Name; *C; C++ )
+	{
+		if( *C=='\\' || *C=='/' || *C==':' )
+			return 0;
+		if( *C!='.' && *C!=' ' )
+			Dots = 0;
+	}
+	return !Dots;
+}
+
+//
+// Whether a folder beside System is an installed mod's.
+//
+static UBOOL IsInstalledMod( const TCHAR* Name )
+{
+	return IsPlainName( Name ) && appStricmp( Name, TEXT("System") ) && GFileManager->FileSize( *(FString(TEXT("..") PATH_SEPARATOR) + Name + TEXT("\\UT2K4MOD.ini")) )>=0;
+}
+
+//
+// Whether RELAUNCH takes a command line: the settings files are the ones in use, a log is a plain name, a mod is an
+// installed one, and no other files, commands or settings are named.
+//
+CORE_API UBOOL appIsRelaunchLine( const TCHAR* Cmd )
+{
+	guard(appIsRelaunchLine);
+	static const TCHAR* Never[] = { TEXT("EXEC="), TEXT("COMMAND="), TEXT("CONSOLECOMMAND="), TEXT("ABSLOG="), TEXT("KTRACE="), TEXT("INPUTTEST="), TEXT("INI:") };
+	INT i;
+	for( i=0; i<ARRAY_COUNT(Never); i++ )
+		if( appStrfind( Cmd, Never[i] ) )
+			return 0;
+	static const TCHAR* Files[] = { TEXT("INI="), TEXT("USERINI="), TEXT("LOG="), TEXT("MOD=") };
+	for( i=0; i<ARRAY_COUNT(Files); i++ )
+		for( const TCHAR* Found=appStrfind(Cmd,Files[i]); Found; Found=appStrfind(Found+1,Files[i]) )
+		{
+			FString Name;
+			Parse( Found, Files[i], Name );
+			if( i<2 ? appStricmp( *Name, i==0 ? GIni : GUserIni )!=0
+			:	i==2 ? !IsPlainName( *Name ) || Name.Right(4)!=TEXT(".log")
+			:	!IsInstalledMod( *Name ) )
+				return 0;
+		}
+	return 1;
 	unguard;
 }
 

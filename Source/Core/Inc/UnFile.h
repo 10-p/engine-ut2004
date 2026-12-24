@@ -156,6 +156,8 @@ CORE_API void* appGetDllExport( void* DllHandle, const TCHAR* ExportName );
 CORE_API void appLaunchURL( const TCHAR* URL, const TCHAR* Parms=NULL, FString* Error=NULL );
 CORE_API UBOOL appIsWebURL( const TCHAR* URL );
 CORE_API UBOOL appServerScripts();
+CORE_API UBOOL appServerObjects();
+CORE_API UBOOL appIsRelaunchLine( const TCHAR* Cmd );
 // Above 0 while the commands of a key or an alias run; for as long as one of these is in scope.
 CORE_API extern INT GKeyCommands;
 struct FKeyCommands

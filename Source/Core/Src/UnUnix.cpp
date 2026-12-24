@@ -1209,9 +1209,14 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			Ar.Logf( TEXT("RELAUNCH: refused, a key or an alias does not start the game again") );
 			return 1;
 		}
-		if( appServerScripts() )
+		if( GIsNetClient || appServerObjects() )
 		{
 			Ar.Logf( TEXT("RELAUNCH: refused, a server's scripts are loaded") );
+			return 1;
+		}
+		if( !appIsRelaunchLine( Cmd ) )
+		{
+			Ar.Logf( TEXT("RELAUNCH: refused, a file, a command or a setting on its line") );
 			return 1;
 		}
 		debugf( TEXT("Relaunch: %s"), Cmd );

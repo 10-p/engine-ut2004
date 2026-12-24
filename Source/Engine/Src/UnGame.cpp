@@ -2493,7 +2493,17 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
+	const UBOOL bWasNetClient = GIsNetClient;
 	GIsNetClient = Pending && Pending->NetDriver;
+	if( bWasNetClient && !GIsNetClient && Client )
+		for( INT i=0; i<Client->Viewports.Num(); i++ )
+		{
+			// Commands that wait from the server's level go with it.
+			UConsole* Console = Client->Viewports(i)->Console;
+			UArrayProperty* Waiting = Console ? FindField<UArrayProperty>( Console->GetClass(), TEXT("BufferedConsoleCommands") ) : NULL;
+			if( Waiting )
+				Waiting->DestroyValue( (BYTE*)Console + Waiting->Offset );
+		}
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);
