@@ -960,10 +960,10 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			{
 				// Not an element of this property.
 				debugf( NAME_DevNet, TEXT("Received element %i of %s in %s"), Element, It->GetName(), Actor->GetFullName() );
-				Bunch.SetInError();
-				return;
 				if ( bNotify )
 					Actor->PostNetReceive();
+				Bunch.SetInError();
+				return;
 			}
 
 			// Pointer to destination.
@@ -1442,7 +1442,13 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 	{
 		// Receiving a file sent from the other side.  If Bunch.GetNumBytes()==0, it means the server refused to send the file.
 		if( Download )
+		{
 			Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
+
+			// A download that failed is over.
+			if( *Download->Error && !Bunch.bClose )
+				Close();
+		}
 	}
 	else
 	{
@@ -1623,14 +1629,14 @@ void UVoiceChannel::SendVoicePacket( FVoiceInfo* VoiceInfo )
 
 	// Delivery is not guaranteed because NewBunch may fail.
 	FOutBunch Bunch( this, 0 );
+	if( Bunch.IsError() )
+		return;
 	Bunch.bReliable = 0;
 
 	BYTE PacketType = VoiceInfo->VoiceIndex;
 
 	Bunch << PacketType;
 	Bunch.Serialize( VoiceInfo->PacketData, VoiceInfo->PacketSize );
-	if( Bunch.IsError() )
-		return;
 
 	SendBunch( &Bunch, 1 );
 
@@ -1646,19 +1652,18 @@ void UVoiceChannel::SendStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketType 
 
 	check( PacketType >= VOICE_MAX_CHATTERS ); //!!VOIP TODO
 
-	// Delivery is not guaranteed because NewBunch may fail.
 	FOutBunch Bunch( this, 0 );
-	Bunch.bReliable = 1;
-
-	BYTE BytePacketType = PacketType;
-	
-	Bunch << BytePacketType;
 	if( Bunch.IsError() )
 	{
 		// More is waiting than the buffer holds: the two sides cannot be brought back in step.
 		Connection->State = USOCK_Closed;
 		return;
 	}
+	Bunch.bReliable = 1;
+
+	BYTE BytePacketType = PacketType;
+	
+	Bunch << BytePacketType;
 	Bunch << *InVoiceInfo;
 
 	SendBunch( &Bunch, 0 );	// Don't merge status packets so error handling code can safely skip the received bunch without major repercussions in cases of error.

@@ -372,7 +372,8 @@ void UHTTPDownload::Tick(void)
 		}
 		break;
 	case HTTP_ReceivingData:
-		while( ReceivedData.Num() || FetchData() )
+		// (Until the whole file is here or it failed, whatever the server still sends.)
+		while( HTTPState==HTTP_ReceivingData && !*Error && (ReceivedData.Num() || FetchData()) )
 		{
 			if( ReceivedData.Num() > 0 )
 			{
