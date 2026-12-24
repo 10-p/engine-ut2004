@@ -871,11 +871,13 @@ IMPLEMENT_CLASS(UObject);
 -----------------------------------------------------------------------------*/
 
 //
-// The settings file a script package names, by its class or by an object it made: a plain name, for an ini in System.
-// Another one could be a path out of the game folder or one of the game's own files.
+// The settings file that a class or an object names. A server's scripts give a plain name, for an ini in System; the
+// game's own and those of a server or a local game may place theirs.
 //
 static const TCHAR* SafeConfigName( const TCHAR* Name )
 {
+	if( !appServerScripts() )
+		return Name;
 	const INT Len = appStrlen( Name );
 	UBOOL bSafe = 1;
 	for( INT i=0; i<Len && bSafe; i++ )
@@ -885,7 +887,6 @@ static const TCHAR* SafeConfigName( const TCHAR* Name )
 	debugf( NAME_Warning, TEXT("'%s' is not a name for a settings file"), Name );
 	return TEXT("UnsafeName");
 }
-
 
 //
 // Load configuration.
