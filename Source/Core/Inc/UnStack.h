@@ -66,7 +66,7 @@ enum EFunctionFlags
 	FUNC_Private		= 0x00040000,	// Function is accessible only in the class it is defined in (cannot be overriden, but function name may be reused in subclasses.  IOW: if overridden, parameters don't need to match, and Super.Func() cannot be accessed since it's private.)
 	FUNC_Protected		= 0x00080000,	// Function is accessible only in the class it is defined in and subclasses (if overridden, parameters much remain unchanged).
 	FUNC_Delegate		= 0x00100000,	// Function is actually a delegate.
-	FUNC_NetServer      = 0x00200000,	// Function is executed on servers (set by replication code if passes check)
+	FUNC_NetServer      = 0x00200000,	// Function is executed on servers (not used: the check is made for each call)
 
 	// Combinations of flags.
 	FUNC_FuncInherit        = FUNC_Exec | FUNC_Event,

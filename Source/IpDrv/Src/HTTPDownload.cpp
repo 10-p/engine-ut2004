@@ -89,6 +89,14 @@ void UHTTPDownload::ReceiveFile( UNetConnection* InConnection, INT InPackageInde
 	if( IsCompressed )
 		File = File + COMPRESSED_EXTENSION;
 
+	// The redirect's marks use percent signs: a name with one is refused.
+	if( File.InStr(TEXT("%"))!=-1 )
+	{
+		DownloadError( *FString::Printf( LocalizeError( TEXT("InvalidUrl"), TEXT("Engine") ), *File ) );
+		HTTPState = HTTP_Closed;
+		return;
+	}
+
 	UBOOL FoundSubst = 0;
 	FString StrURL = Params;
 	while( (i=StrURL.Locs().InStr(TEXT("%guid%")))!=-1 )

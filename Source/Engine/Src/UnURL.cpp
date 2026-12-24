@@ -563,7 +563,7 @@ void FURL::SaveURLConfig( const TCHAR* Section, const TCHAR* Item, const TCHAR* 
 	for( INT i=0; i<Op.Num(); i++ )
 	{
 		TCHAR Temp[1024];
-		appStrcpy( Temp, *Op(i) );
+		appStrncpy( Temp, *Op(i), ARRAY_COUNT(Temp) );
 		TCHAR* Value = appStrchr(Temp,'=');
 		if( Value )
 		{

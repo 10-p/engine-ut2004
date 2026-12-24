@@ -184,17 +184,19 @@ void UNetPendingLevel::NotifyReceivedText( UNetConnection* Connection, const TCH
 			CastChecked<UConsole>(Engine->Client->Viewports(0)->Console)->eventConnectFailure( Text, *NewURL.String() );
 		}
 	}
-	else if( ParseCommand( &Text, TEXT("USES") ) )
+	else if( ParseCommand( &Text, TEXT("USES") ) && !Success )
 	{
 		// Dependency information.
-		FPackageInfo& Info = *new(Connection->PackageMap->List)FPackageInfo(NULL);
 		TCHAR PackageName[NAME_SIZE]=TEXT("");
+		Parse( Text, TEXT("PKG="), PackageName, ARRAY_COUNT(PackageName) );
+		if( FName(PackageName)==NAME_None )
+			return;
+		FPackageInfo& Info = *new(Connection->PackageMap->List)FPackageInfo(NULL);
 		Parse( Text, TEXT("GUID=" ), Info.Guid );
 		Parse( Text, TEXT("GEN=" ),  Info.RemoteGeneration );
 		Parse( Text, TEXT("SIZE="),  Info.FileSize );
 		Info.DownloadSize = Info.FileSize;
 		Parse( Text, TEXT("FLAGS="), Info.PackageFlags );
-		Parse( Text, TEXT("PKG="), PackageName, ARRAY_COUNT(PackageName) );
 		Parse( Text, TEXT("FNAME="), Info.URL );
 		guard(CreateUsesPackage);
 		Info.Parent = CreatePackage(NULL,PackageName);

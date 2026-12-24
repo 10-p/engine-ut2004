@@ -1358,7 +1358,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 			}
 
 			BYTE MD5Decrypt = DecBuffer[64];
-			BYTE Pos = DecBuffer[65];
+			BYTE Pos = Min<BYTE>( DecBuffer[65], 32 );	// where the 32 bytes begin
 
 			for (INT j=0;j<16;j++)
 			{
@@ -1388,10 +1388,10 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 		{
 			FGuid Guid(0,0,0,0);
 			Parse( Text, TEXT("GUID=" ), Guid );
-			if( Connection->PackageMap )
+			if( Connection->PackageMap && !Connection->Actor )
 			{
 				for( INT i=0;i<Connection->PackageMap->List.Num();i++ )
-					if( Connection->PackageMap->List(i).Guid == Guid )
+					if( Connection->PackageMap->List(i).Guid == Guid && (Connection->PackageMap->List(i).PackageFlags & PKG_ClientOptional) )
 					{
 						debugf( NAME_DevNet, TEXT("User skipped download of '%s'"), *Connection->PackageMap->List(i).URL );
 						Connection->PackageMap->List.Remove( i );
@@ -1399,7 +1399,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 					}
 			}
 		}
-		else if( ParseCommand(&Text,TEXT("LOGIN")) )
+		else if( ParseCommand(&Text,TEXT("LOGIN")) && !Connection->PassedLogin )
 		{
 			// Admit or deny the player here.
 			INT Response=0;
@@ -1452,9 +1452,10 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 				Connection->State = USOCK_Closed;
 				return;
 			}
+			Connection->PassedLogin = 1;
 			WelcomePlayer( Connection );
 		}
-		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor )
+		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor && Connection->PassedLogin )
 		{
 
 			// Make sure Client is verified
@@ -1586,7 +1587,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 				}
 
 				// Use 4.8kbs narrow band as safety fallback codec.
-				if( !(VoiceCodec & AllowedCodecs) )
+				if( !(VoiceCodec & AllowedCodecs) || (VoiceCodec!=CODEC_48NB && VoiceCodec!=CODEC_96WB) )
 					VoiceCodec = CODEC_48NB;
 
 				// Create and set up voice channel.

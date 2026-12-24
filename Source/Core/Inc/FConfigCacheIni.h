@@ -201,6 +201,15 @@ public:
 		}
 		unguard;
 	}
+	// A setting is one line of its file, whatever its text holds.
+	static FString OneLine( const FString& Text, TCHAR Break )
+	{
+		FString Line = Text;
+		for( INT i=0; i<Line.Len(); i++ )
+			if( (*Line)[i]=='\n' || (*Line)[i]=='\r' )
+				((TCHAR*)*Line)[i] = Break;
+		return Line;
+	}
 	UBOOL Write( const TCHAR* Filename )
 	{
 		guard(FConfigFile::Write);
@@ -215,7 +224,7 @@ public:
             #else
                 TCHAR *newline = TEXT("\n");
             #endif
-			Text += FString::Printf( TEXT("[%s]%s"), *It.Key(), newline );
+			Text += FString::Printf( TEXT("[%s]%s"), *OneLine(It.Key(),'_'), newline );
 			for( FConfigSection::TIterator It2(It.Value()); It2; ++It2 )
 			{
 				const FString* Value = &It2.Value();
@@ -227,7 +236,7 @@ public:
 					if( const FString* Old = SessionOld.Find( Id ) )
 						Value = Old;
 				}
-				Text += FString::Printf( TEXT("%s=%s%s%s%s"), *It2.Key(), Quotes ? TEXT("\"") : TEXT(""), **Value, Quotes ? TEXT("\"") : TEXT(""), newline );
+				Text += FString::Printf( TEXT("%s=%s%s%s%s"), *OneLine(It2.Key(),'_'), Quotes ? TEXT("\"") : TEXT(""), *OneLine(*Value,' '), Quotes ? TEXT("\"") : TEXT(""), newline );
 			}
 			Text += FString::Printf( newline );
 		}
@@ -406,7 +415,7 @@ public:
 
 		// If filename not specified, use default.
 		TCHAR Filename[256];
-		appStrcpy( Filename, InFilename ? InFilename : *SystemIni );
+		appStrncpy( Filename, InFilename ? InFilename : *SystemIni, ARRAY_COUNT(Filename)-4 );	// room for ".ini"
 
 		// Add .ini extension.
 		INT Len = appStrlen(Filename);

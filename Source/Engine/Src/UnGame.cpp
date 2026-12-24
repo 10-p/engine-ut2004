@@ -81,12 +81,12 @@ void UGameEngine::UpdateConnectingMessage()
 			if( GPendingLevel->DemoRecDriver )
 			{
 				appSprintf( Msg1, TEXT("") );
-				appSprintf( Msg2, *GPendingLevel->URL.Map );
+				appStrncpy( Msg2, *GPendingLevel->URL.Map, ARRAY_COUNT(Msg2) );
 			}
 			else
 			{
 				appSprintf( Msg1, LocalizeProgress(TEXT("ConnectingText"),TEXT("Engine")) );
-				appSprintf( Msg2, LocalizeProgress(TEXT("ConnectingURL"),TEXT("Engine")), *GPendingLevel->URL.Protocol, *GPendingLevel->URL.Host, *GPendingLevel->URL.Map );
+				appStrncpy( Msg2, *FString::Printf( LocalizeProgress(TEXT("ConnectingURL"),TEXT("Engine")), *GPendingLevel->URL.Protocol, *GPendingLevel->URL.Host, *GPendingLevel->URL.Map ), ARRAY_COUNT(Msg2) );
 			}
 
 			if ( !GUIActive() )
@@ -1259,7 +1259,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		{
 			TCHAR Filename[256], SavedPortal[256];
 			appSprintf( Filename, TEXT("%s") PATH_SEPARATOR TEXT("Game%i.usa"), *GSys->SavePath, GLevel->GetLevelInfo()->HubStackLevel-1 );
-			appStrcpy( SavedPortal, *URL.Portal );
+			appStrncpy( SavedPortal, *URL.Portal, ARRAY_COUNT(SavedPortal) );
 			URL = FURL( &URL, Filename, TRAVEL_Partial );
 			URL.Portal = SavedPortal;
 		}
@@ -2236,7 +2236,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	#endif
 	}
 	#if UNICODE
-	catch( TCHAR* CatchError )
+	catch( const TCHAR* CatchError )
 	#else
 	catch( char* CatchError )
 	#endif
@@ -2245,9 +2245,9 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		EndLoad();
 		Error = CatchError;
         #if UNICODE
-        TCHAR *e = CatchError;
+        const TCHAR *e = CatchError;
         #else
-        TCHAR *e = ANSI_TO_TCHAR(CatchError);
+        const TCHAR *e = ANSI_TO_TCHAR(CatchError);
         #endif
 
 		if (Pending && Pending->NetDriver && Pending->NetDriver->ServerConnection)
@@ -2427,7 +2427,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		// Setup network package info.
 		PackageMap->Compute();
 		for( INT i=0; i<PackageMap->List.Num(); i++ )
-			if( PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )
+			if( Pending && PackageMap->List(i).LocalGeneration!=PackageMap->List(i).RemoteGeneration )
 				Pending->GetDriver()->ServerConnection->Logf( TEXT("HAVE GUID=%s GEN=%i"), PackageMap->List(i).Guid.String(), PackageMap->List(i).LocalGeneration );
 	}
 
@@ -2488,6 +2488,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
+	GIsNetClient = Pending && Pending->NetDriver;
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);
@@ -2650,8 +2651,8 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	guard(InitGameInfo);
 	for( INT i=0; i<URL.Op.Num(); i++ )
 	{
-		appStrcat( Options, TEXT("?") );
-		appStrcat( Options, *URL.Op(i) );
+		appStrncat( Options, TEXT("?"), ARRAY_COUNT(Options) );
+		appStrncat( Options, *URL.Op(i), ARRAY_COUNT(Options) );
 		Parse( *URL.Op(i), TEXT("GAME="), GameClassName, ARRAY_COUNT(GameClassName) );
 		Parse( *URL.Op(i), TEXT("MENU="), MenuClassName, ARRAY_COUNT(MenuClassName) ); // gam
 	}
@@ -4059,6 +4060,11 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 void UGameEngine::SaveGame( INT Position )
 {
 	guard(UGameEngine::SaveGame);
+	if( GIsNetClient || (appServerScripts() && (CastChecked<UPackage>(GLevel->GetOuter())->PackageFlags & PKG_Unsecure)) )
+	{
+		debugf( NAME_Warning, TEXT("SaveGame: a server's level is not saved") );
+		return;
+	}
 
 	debugf(TEXT("SAVE GAME!"));
 	((ALevelInfo*)GLevel->Actors(0))->bIsSaveGame = true;  // for next time the level is loaded

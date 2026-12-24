@@ -301,7 +301,7 @@ void UTcpNetDriver::TickDispatch( FLOAT DeltaTime )
 					    SameIPCount++;
 			}
 
-			if( (SameIPCount < MaxConnPerIPPerMinute) && (SameIPRangeCount < 32) )
+			if( MaxConnPerIPPerMinute<0 || ((SameIPCount < MaxConnPerIPPerMinute) && (SameIPRangeCount < 32)) )	// below 0: no limit
 			{
 				// If we didn't find a client connection, maybe create a new one.
 				if( !Connection && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )

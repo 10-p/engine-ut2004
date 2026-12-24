@@ -158,6 +158,11 @@ void AActor::execMoveCacheEntry( FFrame& Stack, RESULT_DECL )
 	P_FINISH;
 
 	*(UBOOL*)Result = 0;
+	if( appServerScripts() )
+	{
+		debugf( NAME_Warning, TEXT("MoveCacheEntry: refused, a server's scripts are loaded") );
+		return;
+	}
 	TCHAR IniName[256], OrigFilename[256];
 	FConfigCacheIni CacheIni;
 	appSprintf( IniName, TEXT("%s") PATH_SEPARATOR TEXT("cache.ini"), *GSys->CachePath );
@@ -343,7 +348,7 @@ void AActor::execGetMapName( FFrame& Stack, RESULT_DECL )
 				}
 				appStrcat( Tmp, *GSys->Paths(i) );
 				*appStrstr( Tmp, Wildcard )=0;
-				appStrcat( Tmp, *Prefix );
+				appStrcat( Tmp, *Prefix.Left(NAME_SIZE-1) );
 				appStrcat( Tmp, Wildcard );
 				TArray<FString>	TheseNames = GFileManager->FindFiles(Tmp,1,0);
 				for( INT i=0; i<TheseNames.Num(); i++ )
@@ -422,7 +427,7 @@ void AGameInfo::execLoadMapList(FFrame& Stack, RESULT_DECL )
 				}
 				appStrcat( Tmp, *GSys->Paths(i) ); 
 				*appStrstr( Tmp, Wildcard )=0;
-				appStrcat( Tmp, *Prefix );
+				appStrcat( Tmp, *Prefix.Left(NAME_SIZE-1) );
 				appStrcat( Tmp, Wildcard );
 				TArray<FString>	TheseNames = GFileManager->FindFiles(Tmp,1,0);
 				for( INT j=0; j<TheseNames.Num(); j++ )

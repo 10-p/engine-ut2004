@@ -163,6 +163,12 @@ void UChannel::Destroy()
 	}
 
 	// Free any pending incoming and outgoing bunches.
+	// (nothing is merged into the last of them any more)
+	if( Connection->LastOut.ChIndex==ChIndex )
+	{
+		Connection->LastOutBunch = NULL;
+		Connection->AllowMerge = 0;
+	}
 	for( FOutBunch* Out=OutRec, *NextOut; Out; Out=NextOut )
 		{NextOut = Out->Next; delete Out;}
 	for( FInBunch* In=InRec, *NextIn; In; In=NextIn )
@@ -577,7 +583,7 @@ void UControlChannel::ReceivedBunch( FInBunch& Bunch )
 	{
 		FString Text;
 		Bunch << Text;
-		if( Bunch.IsError() )
+		if( Bunch.IsError() || Connection->State==USOCK_Closed )
 			break;
 		Connection->Driver->Notify->NotifyReceivedText( Connection, *Text );
 	}
@@ -786,6 +792,12 @@ void UActorChannel::SetChannelActor( AActor* InActor )
 				SendBunch( &Bunch, 0 );
 				Connection->PendingOutRec[ChIndex]++;
 			}
+			else
+			{
+				// More is waiting than the buffer holds: the two sides cannot be brought back in step.
+				Connection->State = USOCK_Closed;
+				break;
+			}
 		}
 
 		Connection->OutReliable[ChIndex] = RealOutReliable;
@@ -854,6 +866,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		UObject* Object;
 		Bunch << Object;
 		AActor* InActor = Cast<AActor>( Object );
+		if( InActor && ((!InActor->bStatic && !InActor->bNoDelete) || InActor->XLevel!=Level) )
+		{
+			// Only the level's persistent actors are sent by reference: this one has another channel, or no level.
+			debugf( NAME_DevNet, TEXT("Received a reference to %s for a new channel"), InActor->GetFullName() );
+			Broken = 1;
+			return;
+		}
 		if( InActor==NULL )
 		{
 			// Transient actor.
@@ -873,10 +892,15 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
             SerializeCompressedInitial( Bunch, Location, Rotation, ActorClass->GetDefaultActor()->bNetInitialRotation, NULL );
 
 			InActor = Level->SpawnActor( ActorClass, NAME_None, Location, Rotation, NULL, 1, 1, NULL, NULL, 1 ); 
+			if( !InActor )
+			{
+				GWarn->Logf( TEXT("Couldn't spawn '%s'"), ActorClass->GetName() );
+				Broken = 1;
+				return;
+			}
 			bJustSpawned = 1;
 			if ( InActor->bDeleteMe )
 				debugf(TEXT("Client received and deleted instantly %s"),InActor->GetName());
-			check(InActor);
 		}
 		debugf( NAME_DevNetTraffic, TEXT("      Spawn %s:"), InActor->GetFullName() );
 		SetChannelActor( InActor );
@@ -929,6 +953,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
+			if( Element >= It->ArrayDim )
+			{
+				// Not an element of this property.
+				debugf( NAME_DevNet, TEXT("Received element %i of %s in %s"), Element, It->GetName(), Actor->GetFullName() );
+				Bunch.SetInError();
+				return;
+			}
 
 			// Pointer to destination.
 			BYTE* DestActor  = (BYTE*)Actor;
@@ -965,6 +996,21 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			INT   Offset = It->Offset + Element*It->ElementSize;
 			BYTE* Data   = DestActor ? (DestActor + Offset) : NewZeroed<BYTE>(GMem,It->ElementSize);
 			It->NetSerializeItem( Bunch, Connection->PackageMap, Data );
+			// An owner or a base that this actor owns or carries, itself or further up, is none.
+			if( Data==(BYTE*)&Actor->Owner )
+				for( AActor* Top=Actor->Owner; Top; Top=Top->Owner )
+					if( Top==Actor )
+					{
+						Actor->Owner = NULL;
+						break;
+					}
+			if( Data==(BYTE*)&Actor->Base )
+				for( AActor* Top=Actor->Base; Top; Top=Top->Base )
+					if( Top==Actor )
+					{
+						Actor->Base = NULL;
+						break;
+					}
 			if( DestRecent )
 				It->CopySingleValue( DestRecent + Offset, Data );
 			Mark.Pop();
@@ -984,12 +1030,16 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		{
 			if ( bHasFieldCache )
 				Actor->PostNetReceive();
-			if ( bJustSpawned )
+			if( bJustSpawned && Actor )
 			{
 				bJustSpawned = 0;
 				Actor->eventPostNetBeginPlay();
 			}
+			if ( !Actor )
+				return;	// destroyed by its own properties
 		}
+		else
+			bJustSpawned = 0;
 
 		// Handle function calls.
 		if( FieldCache && FlagCast<UFunction,CLASS_IsAUFunction>(FieldCache->Field) )
@@ -1001,28 +1051,21 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 
 			// See if UnrealScript replication condition is met.
 			UBOOL Ignore=0;
-			if ( !(Function->FunctionFlags & FUNC_NetServer) )
+			if( !Connection->Driver->ServerConnection )
 			{
-				if( !Connection->Driver->ServerConnection )
+				guard(EvalRPCCondition);
+				UFunction* Test;
+				for( Test=Function; Test->GetSuperFunction(); Test=Test->GetSuperFunction() );
+				Exchange(Actor->Role,Actor->RemoteRole);
+				DWORD Val=0;
+				FFrame( Actor, Test->GetOwnerClass(), Test->RepOffset, NULL ).Step( Actor, &Val );
+				Exchange(Actor->Role,Actor->RemoteRole);
+				if( !Val || !Actor->bNetOwner )
 				{
-					guard(EvalRPCCondition);
-					UFunction* Test;
-					for( Test=Function; Test->GetSuperFunction(); Test=Test->GetSuperFunction() );
-					Exchange(Actor->Role,Actor->RemoteRole);
-					DWORD Val=0;
-					FFrame( Actor, Test->GetOwnerClass(), Test->RepOffset, NULL ).Step( Actor, &Val );
-					Exchange(Actor->Role,Actor->RemoteRole);
-					if( !Val || !Actor->bNetOwner )
-					{
-						debugf( NAME_DevNetTraffic, TEXT("Received unwanted function %s in %s"), *Message, Actor->GetFullName() );
-						Ignore = 1;
-					}
-					else
-						Function->FunctionFlags = Function->FunctionFlags | FUNC_NetServer; 
-					unguard;
+					debugf( NAME_DevNetTraffic, TEXT("Received unwanted function %s in %s"), *Message, Actor->GetFullName() );
+					Ignore = 1;
 				}
-				else
-					Function->FunctionFlags = Function->FunctionFlags | FUNC_NetServer; 
+				unguard;
 			}
 			debugf( NAME_DevNetTraffic, TEXT("      Received RPC: %s"), *Message );
 
@@ -1391,7 +1434,8 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 	if( OpenedLocally )
 	{
 		// Receiving a file sent from the other side.  If Bunch.GetNumBytes()==0, it means the server refused to send the file.
-		Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
+		if( Download )
+			Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
 	}
 	else
 	{
@@ -1412,11 +1456,14 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 				// User cancelled optional file download.
 				// Remove it from the package map
 				debugf( TEXT("User skipped download of '%s'"), SrcFilename );
-				Connection->PackageMap->List.Remove( PackageIndex );
+				if( !Connection->Actor && Connection->PackageMap->List.IsValidIndex(PackageIndex) && Connection->PackageMap->List(PackageIndex).URL==SrcFilename && (Connection->PackageMap->List(PackageIndex).PackageFlags & PKG_ClientOptional) )
+					Connection->PackageMap->List.Remove( PackageIndex );
+				delete SendFileAr;
+				SendFileAr = NULL;
 				return;
 			}
 		}
-		else
+		else if( !*SrcFilename )	// One request for each channel.
 		{
 			// Request to send a file.
 			FGuid Guid;
@@ -1450,6 +1497,11 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 		}
 
 		// Illegal request; refuse it by closing the channel.
+		if( SendFileAr )
+		{
+			delete SendFileAr;
+			SendFileAr = NULL;
+		}
 		debugf( NAME_DevNet, LocalizeError(TEXT("NetInvalid"),TEXT("Engine")) );
 		FOutBunch Bunch( this, 1 );
 		SendBunch( &Bunch, 0 );
@@ -1468,7 +1520,7 @@ void UFileChannel::Tick()
 	while( !OpenedLocally && SendFileAr && IsNetReady(LanPlay) && (Size=MaxSendBytes())!=0 )
 	{
 		// Sending.
-		INT Remaining = Connection->PackageMap->List(PackageIndex).FileSize-SentData;
+		INT Remaining = SendFileAr->TotalSize()-SentData;
 		FOutBunch Bunch( this, Size>=Remaining );
 		Size = Min( Size, Remaining );
 		BYTE* Buffer = (BYTE*)appAlloca( Size );
@@ -1519,14 +1571,14 @@ void UFileChannel::Destroy()
 FString UFileChannel::Describe()
 {
 	guard(UFileChannel::Describe);
-	FPackageInfo& Info = Connection->PackageMap->List( PackageIndex );
+	const INT FileSize = Connection->PackageMap->List.IsValidIndex(PackageIndex) ? Connection->PackageMap->List(PackageIndex).FileSize : 0;
 	return FString::Printf
 	(
 		TEXT("File='%s', %s=%i/%i "),
 		OpenedLocally ? (Download?Download->TempFilename:TEXT("")): SrcFilename,
 		OpenedLocally ? TEXT("Received") : TEXT("Sent"),
 		OpenedLocally ? (Download?Download->Transfered:0): SentData,
-		Info.FileSize
+		FileSize
 	) + UChannel::Describe();
 	unguard;
 }
@@ -1622,6 +1674,21 @@ void UVoiceChannel::SendStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketType 
 	unguard;
 }
 
+// Frees a speaker's slot and what the audio device plays for it.
+static void RemoveVoiceInfo( FVoiceInfo*& VoiceInfo )
+{
+	guard(RemoveVoiceInfo);
+	delete [] VoiceInfo->PacketData;
+	VoiceInfo->PacketData = NULL;
+
+	if( UTexture::__Client && UTexture::__Client->Engine->Audio && VoiceInfo->VoiceSound )
+		UTexture::__Client->Engine->Audio->PlayVoicePacket( VoiceInfo );
+
+	delete VoiceInfo;
+	VoiceInfo = NULL;
+	unguard;
+}
+
 //
 //	UVoiceChannel::ReceivedStatusPacket
 //
@@ -1629,17 +1696,31 @@ void UVoiceChannel::ReceivedStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketT
 {
 	guard(UVoiceChannel::ReceivedStatusPacket);
 
+	// The slot, the codec and its packet size come from the other side; only a server sets up and removes speakers.
+	const UBOOL bClient = Connection->Driver->ServerConnection != NULL;
+	const UBOOL bSetUp  = PacketType==VOICEPACKET_Initialize || PacketType==VOICEPACKET_AddChatter;
+	if
+	(	InVoiceInfo->VoiceIndex >= VOICE_MAX_CHATTERS
+	||	bClient == (PacketType==VOICEPACKET_AckChatter)
+	||	(bSetUp && InVoiceInfo->VoiceCodec!=CODEC_48NB && InVoiceInfo->VoiceCodec!=CODEC_96WB)
+	||	(bSetUp && InVoiceInfo->PacketSize!=UAudioSubsystem::CodecPacketSize[CODEC_TO_INDEX(InVoiceInfo->VoiceCodec)]) )
+	{
+		debugf( NAME_DevNet, TEXT("Ignoring voice packet %i for slot %i"), (INT)PacketType, (INT)InVoiceInfo->VoiceIndex );
+		return;
+	}
+
 	if( PacketType == VOICEPACKET_Initialize )
 	{
 		// Client.
-		check( Connection->Driver->ServerConnection );
+		if( Connection->VoiceChannel )
+			return;
 
 		VoiceIndex = InVoiceInfo->VoiceIndex;
 
 		FVoiceInfo*& VoiceInfo = Connection->Driver->VoiceInfos[ InVoiceInfo->VoiceIndex ];
-		check( !VoiceInfo );//!!VOIP TODO
+		if( VoiceInfo )
+			RemoveVoiceInfo( VoiceInfo );
 
-		check( Connection->VoiceChannel == NULL );//!!VOIP TODO
 		Connection->VoiceChannel = this; //!!VOIP TODO
 
 		VoiceInfo = new FVoiceInfo;
@@ -1656,10 +1737,9 @@ void UVoiceChannel::ReceivedStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketT
 	if( PacketType == VOICEPACKET_AddChatter )
 	{
 		// Client.
-		check( Connection->Driver->ServerConnection );
-
 		FVoiceInfo*& VoiceInfo = Connection->Driver->VoiceInfos[ InVoiceInfo->VoiceIndex ];
-		check( !VoiceInfo );//!!VOIP TODO
+		if( VoiceInfo )
+			RemoveVoiceInfo( VoiceInfo );
 
 		VoiceInfo = new FVoiceInfo;
 	
@@ -1677,27 +1757,16 @@ void UVoiceChannel::ReceivedStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketT
 	if( PacketType == VOICEPACKET_RemoveChatter )
 	{
 		// Client.
-		check( Connection->Driver->ServerConnection );
-
 		FVoiceInfo*& VoiceInfo = Connection->Driver->VoiceInfos[ InVoiceInfo->VoiceIndex ];
-		check( VoiceInfo );//!!VOIP TODO
-
-		delete [] VoiceInfo->PacketData;
-		VoiceInfo->PacketData = NULL;
-
-		if( UTexture::__Client && UTexture::__Client->Engine->Audio && VoiceInfo->VoiceSound )
-			UTexture::__Client->Engine->Audio->PlayVoicePacket( VoiceInfo );
-
-		delete VoiceInfo;
-		VoiceInfo = NULL;
+		if( VoiceInfo )
+			RemoveVoiceInfo( VoiceInfo );
 	}
 	else
 	if( PacketType == VOICEPACKET_AckChatter )
 	{
 		// Server.
-		check( !Connection->Driver->ServerConnection );
-		check( Connection->Driver->VoiceAckMap[InVoiceInfo->VoiceIndex][VoiceIndex] == USOCK_Pending ); //!!VOIP TODO
-		Connection->Driver->VoiceAckMap[InVoiceInfo->VoiceIndex][VoiceIndex] = USOCK_Open;
+		if( VoiceIndex<VOICE_MAX_CHATTERS && Connection->Driver->VoiceAckMap[InVoiceInfo->VoiceIndex][VoiceIndex] == USOCK_Pending )
+			Connection->Driver->VoiceAckMap[InVoiceInfo->VoiceIndex][VoiceIndex] = USOCK_Open;
 	}
 
 	unguard;
@@ -1717,12 +1786,11 @@ void UVoiceChannel::Destroy()
 	check(Connection->Driver);
 
 	// Remove chatter.
-	Connection->VoiceChannel = NULL;
-	if( !Connection->Driver->ServerConnection )	//!!VOIP TODO: is this guaranteed on server?
+	if( Connection->VoiceChannel == this )
+		Connection->VoiceChannel = NULL;
+	if( !Connection->Driver->ServerConnection && VoiceIndex<VOICE_MAX_CHATTERS )	// A refused channel never got a slot.
 	{
 		// Server.
-	
-		check(VoiceIndex<VOICE_MAX_CHATTERS);
 
 		FVoiceInfo*& VoiceInfo = Connection->Driver->VoiceInfos[VoiceIndex];
 		check( VoiceInfo );
@@ -1800,8 +1868,10 @@ void UVoiceChannel::ReceivedBunch( FInBunch& Bunch )
 		{
 			// Server.
 
+			// A player sends for its own slot.
 			FVoiceInfo* VoiceInfo = Connection->Driver->VoiceInfos[PacketType];
-			check( VoiceInfo ); //!!VOIP TODO
+			if( !VoiceInfo || PacketType != VoiceIndex )
+				break;
 
 			Bunch.Serialize( VoiceInfo->PacketData, VoiceInfo->PacketSize );
 			if( Bunch.IsError() )
@@ -1841,7 +1911,8 @@ void UVoiceChannel::ReceivedBunch( FInBunch& Bunch )
 			// Client.
 
 			FVoiceInfo* VoiceInfo = Connection->Driver->VoiceInfos[PacketType];
-			check( VoiceInfo ); //!!VOIP TODO
+			if( !VoiceInfo )
+				break;
 
 			Bunch.Serialize( VoiceInfo->PacketData, VoiceInfo->PacketSize );
 			if( Bunch.IsError() )

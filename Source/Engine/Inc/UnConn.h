@@ -93,6 +93,7 @@ class ENGINE_API UNetConnection : public UPlayer
 	INT				QueuedBytes;			// Bytes assumed to be queued up.
 	INT				TickCount;				// Count of ticks.
 	UBOOL			PassedChallenge;		// Whether client has passed the challenge/response mechanism.
+	UBOOL			PassedLogin;			// Whether the server has let the client in: JOIN needs it.
 
 	// Merge info.
 	FBitWriterMark  LastStart;				// Most recently sent bunch start.

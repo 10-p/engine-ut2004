@@ -162,6 +162,9 @@ FClassNetCache* UPackageMap::GetClassNetCache( UClass* Class )
 		if( Class->GetSuperClass() )
 		{
 			Result->Super		         = GetClassNetCache(Class->GetSuperClass());
+		}
+		if( Result->Super )	// (none when its package is not in the map)
+		{
 			Result->RepProperties        = Result->Super->RepProperties;
 			Result->RepConditionCount    = Result->Super->RepConditionCount;
 			Result->FieldsBase           = Result->Super->GetMaxIndex();
@@ -254,14 +257,14 @@ void UPackageMap::Compute()
 		Info.ObjectCount      = Info.Linker->ExportMap.Num();
 		Info.NameCount        = Info.Linker->NameMap.Num();
 		Info.LocalGeneration  = Info.Linker->Summary.Generations.Num();
-		if( Info.RemoteGeneration==0 )
+		if( Info.RemoteGeneration<=0 )
 		{
 			Info.RemoteGeneration = Info.LocalGeneration;
 		}
 		if( Info.RemoteGeneration<Info.LocalGeneration )
 		{
-			Info.ObjectCount  = Min( Info.ObjectCount, Info.Linker->Summary.Generations(Info.RemoteGeneration-1).ExportCount );
-			Info.NameCount    = Min( Info.NameCount,   Info.Linker->Summary.Generations(Info.RemoteGeneration-1).NameCount   );
+			Info.ObjectCount  = Clamp( Info.Linker->Summary.Generations(Info.RemoteGeneration-1).ExportCount, 0, Info.ObjectCount );
+			Info.NameCount    = Clamp( Info.Linker->Summary.Generations(Info.RemoteGeneration-1).NameCount,   0, Info.NameCount   );
 		}
 		MaxObjectIndex       += Info.ObjectCount;
 		MaxNameIndex         += Info.NameCount;
@@ -315,9 +318,11 @@ UObject* UPackageMap::IndexToObject( INT Index, UBOOL Load )
 				UObject* Result = Info.Linker->ExportMap(Index)._Object;
 				if( !Result && Load )
 				{
+					GIsNetObjectLoad++;
 					UObject::BeginLoad();
 					Result = Info.Linker->CreateExport(Index);
 					UObject::EndLoad();
+					GIsNetObjectLoad--;
 				}
 				return Result;
 			}

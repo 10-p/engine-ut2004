@@ -62,7 +62,7 @@ DWORD STDCALL ResolveThreadEntry( void* Arg )
 	}
 
 	if( HostEnt==NULL || HostEnt->h_addrtype!=PF_INET )
-		appSprintf( Info->Error, TEXT("Can't find host %s (%s)"), appFromAnsi(Info->HostName), SocketHostError(e) );
+		appStrncpy( Info->Error, *FString::Printf( TEXT("Can't find host %s (%s)"), appFromAnsi(Info->HostName), SocketHostError(e) ), ARRAY_COUNT(Info->Error) );
 	else
 		Info->Addr = *(in_addr*)( *HostEnt->h_addr_list );
 	Info->ThreadId = 0;

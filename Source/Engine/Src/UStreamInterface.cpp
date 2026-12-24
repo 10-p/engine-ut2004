@@ -166,7 +166,7 @@ void UStreamInterface::execCreateDirectory( FFrame& Stack, RESULT_DECL )
 	P_FINISH;
 
 	FString& StringResult = *(FString*)Result = TEXT("");
-	if ( !GFileManager || DirectoryName == TEXT("") )
+	if ( !GFileManager || DirectoryName == TEXT("") || appServerScripts() )
 		return;
 
 	if ( GFileManager->MakeDirectory(*DirectoryName) )
@@ -182,7 +182,7 @@ void UStreamInterface::execRemoveDirectory( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(DirectoryName);
 	P_FINISH;
 
-	*(UBOOL*)Result = GFileManager && GFileManager->DeleteDirectory(*DirectoryName);
+	*(UBOOL*)Result = GFileManager && !appServerScripts() && GFileManager->DeleteDirectory(*DirectoryName);
 	unguardexec;
 }
 

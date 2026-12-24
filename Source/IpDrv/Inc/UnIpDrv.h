@@ -124,7 +124,10 @@ public:
 	{	
 		debugf( TEXT("Resolving %s..."), InHostName );
 
-		appMemcpy( HostName, appToAnsi(InHostName), appStrlen(InHostName) + 1 );
+		// A name longer than any DNS name is cut, and does not resolve.
+		const INT NameLen = Min( appStrlen(InHostName), (INT)ARRAY_COUNT(HostName)-1 );
+		appMemcpy( HostName, appToAnsi(InHostName), NameLen );
+		HostName[NameLen] = 0;
 		*Error = 0;
 		ThreadId = 1;
 

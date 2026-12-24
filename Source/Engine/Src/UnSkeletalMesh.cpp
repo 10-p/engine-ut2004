@@ -3804,8 +3804,9 @@ void USkeletalMeshInstance::GetFrame
 		AnimOwner = Owner;
 
 	USkeletalMesh& Mesh = *(USkeletalMesh*)GetMesh();
-	USkeletalMesh& OwnerMesh = ( AnimOwner->Mesh && AnimOwner->Mesh->IsA(USkeletalMesh::StaticClass()) ) ? *(USkeletalMesh*)(AnimOwner->Mesh) : Mesh;
-	USkeletalMeshInstance* OwnerInstance = (USkeletalMeshInstance*) OwnerMesh.MeshGetInstance( AnimOwner );	
+	// The actor's own instance keeps its own mesh, also when the actor has been given another one since.
+	USkeletalMesh& OwnerMesh = ( AnimOwner->MeshInstance!=this && AnimOwner->Mesh && AnimOwner->Mesh->IsA(USkeletalMesh::StaticClass()) ) ? *(USkeletalMesh*)(AnimOwner->Mesh) : Mesh;
+	USkeletalMeshInstance* OwnerInstance = AnimOwner->MeshInstance==this ? this : (USkeletalMeshInstance*) OwnerMesh.MeshGetInstance( AnimOwner );	
 	UBOOL bOwnerDrivenAnim = (AnimOwner != Owner); // If true, we're animating from the Owner. 
 	
 	// GetFrame satisfied as long as Owner of a bAnimByOwner-mesh is up-to-date.
