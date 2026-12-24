@@ -1171,8 +1171,10 @@ void UGUIController::execGetDEMHeader(FFrame& Stack, RESULT_DECL )
 	class FArchive* FileAr;
 	FString DemFilename = FString::Printf(TEXT("..\\Demos\\%s"),*DemoFilename);
 	FileAr = GFileManager->CreateFileReader( *DemFilename );
-	if( !FileAr || FileAr->TotalSize() <= 17 )
+	if( !FileAr || FileAr->TotalSize() < 17+(INT)sizeof(INT) )
 	{
+		if( FileAr )
+			delete FileAr;
 		*MapName = FString::Printf(TEXT("Could not load %s"),*DemFilename);
 		*(UBOOL*)Result = false;
 		return;
@@ -1213,6 +1215,8 @@ void UGUIController::execGetDEMHeader(FFrame& Stack, RESULT_DECL )
 		*FileAr << FileName;
 		*FileAr << GUID;
 		*FileAr << Gen;
+		if( FileAr->IsError() )
+			break;
 
 		if ( !appFindPackageFile(*FileName,(const FGuid*)&GUID,Out,Gen) )
 		{
