@@ -1806,9 +1806,9 @@ public:
 	}
 	FORCEINLINE FVector GetSRand() const
 	{
-		// One draw each, in this order: the compiler may evaluate arguments in any order.
-		const FLOAT RandX = X.GetSRand();
+		// One draw each, in the order of the retail game: the compiler may evaluate arguments in any order.
 		const FLOAT RandY = Y.GetSRand();
+		const FLOAT RandX = X.GetSRand();
 		const FLOAT RandZ = Z.GetSRand();
 		return FVector( RandX, RandY, RandZ );
 	}	
