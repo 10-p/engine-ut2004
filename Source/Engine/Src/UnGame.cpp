@@ -1106,6 +1106,24 @@ void UGameEngine::ServerUpdateMD5()
 }
 
 //
+// Whether the level is a server's. Console commands that wait from a server's level go with it.
+//
+static void SetNetClient( UClient* Client, UBOOL bNetClient )
+{
+	guard(SetNetClient);
+	if( GIsNetClient && !bNetClient && Client )
+		for( INT i=0; i<Client->Viewports.Num(); i++ )
+		{
+			UConsole* Console = Client->Viewports(i)->Console;
+			UArrayProperty* Waiting = Console ? FindField<UArrayProperty>( Console->GetClass(), TEXT("BufferedConsoleCommands") ) : NULL;
+			if( Waiting )
+				Waiting->DestroyValue( (BYTE*)Console + Waiting->Offset );
+		}
+	GIsNetClient = bNetClient;
+	unguard;
+}
+
+//
 // Browse to a specified URL, relative to the current one.
 //
 UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FString& Error )
@@ -1192,6 +1210,7 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 		NotifyLevelChange();
 
 		GLevel = GEntry;
+		SetNetClient( Client, 0 );
         if( GLevel )
         {
 		    GLevel->GetLevelInfo()->LevelAction = LEVACT_None;
@@ -2493,17 +2512,8 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 
 	// Handle pending level.
 	guard(ActivatePending);
-	const UBOOL bWasNetClient = GIsNetClient;
-	GIsNetClient = Pending && Pending->NetDriver;
-	if( bWasNetClient && !GIsNetClient && Client )
-		for( INT i=0; i<Client->Viewports.Num(); i++ )
-		{
-			// Commands that wait from the server's level go with it.
-			UConsole* Console = Client->Viewports(i)->Console;
-			UArrayProperty* Waiting = Console ? FindField<UArrayProperty>( Console->GetClass(), TEXT("BufferedConsoleCommands") ) : NULL;
-			if( Waiting )
-				Waiting->DestroyValue( (BYTE*)Console + Waiting->Offset );
-		}
+	SetNetClient( Client, Pending && Pending->NetDriver );
+
 	if( Pending )
 	{
 		check(Pending==GPendingLevel);

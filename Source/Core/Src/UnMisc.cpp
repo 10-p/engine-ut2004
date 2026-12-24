@@ -2161,19 +2161,29 @@ CORE_API UBOOL appServerScripts()
 }
 
 //
-// Whether an object of a class that a server sent is still there.
+// Whether an object of a class that a server sent is still in use. (One that waits for the garbage collection is not.)
 //
+static UBOOL IsServerObject( UObject* Object )
+{
+	UObject* Package = Object->GetClass();
+	while( Package->GetOuter() )
+		Package = Package->GetOuter();
+	return Package->IsA(UPackage::StaticClass()) && (((UPackage*)Package)->PackageFlags & PKG_Unsecure) && !Object->IsPendingKill();
+}
 CORE_API UBOOL appServerObjects()
 {
 	guard(appServerObjects);
+	UBOOL bMarked = 0;
 	for( TObjectIterator<UObject> It; It; ++It )
-	{
-		UObject* Package = It->GetClass();
-		while( Package->GetOuter() )
-			Package = Package->GetOuter();
-		if( Package->IsA(UPackage::StaticClass()) && (((UPackage*)Package)->PackageFlags & PKG_Unsecure) && !It->IsPendingKill() )
-			return 1;
-	}
+		if( IsServerObject( *It ) )
+		{
+			UObject* Object = *It;
+			if( !bMarked )
+				UObject::IsReferenced( Object, RF_Native, 0 );	// marks every object that is not in use
+			bMarked = 1;
+			if( !(It->GetFlags() & RF_Unreachable) )
+				return 1;
+		}
 	return 0;
 	unguard;
 }
