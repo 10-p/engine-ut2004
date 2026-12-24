@@ -444,6 +444,7 @@ printf("INTEL_ORDER32() test %s.\n", x == 0x1000000 ? "succeeded" : "failed");
 					GIsEditor = Default->IsEditor;
 					GLazyLoad = Default->LazyLoad;
 					UCommandlet* Commandlet = ConstructObject<UCommandlet>( Class );
+					Commandlet->AddToRoot();	// a level it loads collects garbage
 					Commandlet->InitExecution();
 					Commandlet->ParseParms( appCmdLine() );
 					Commandlet->Main( appCmdLine() );
