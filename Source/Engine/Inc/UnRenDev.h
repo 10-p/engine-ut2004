@@ -230,12 +230,14 @@ enum EUsageType
 struct FRenderCaps
 {
 	INT MaxSimultaneousTerrainLayers;
+	INT MaxMergedTerrainLayers;	// more than 1: the device blends as many layers of an alpha-mapped terrain pass (ATerrainInfo::GenerateMergedPasses)
 	INT		PixelShaderVersion;	//!!powervr_aaron: Terrain optimisation code needs to know whether pixel shaders are being used
 	UBOOL	HardwareTL;			//!!powervr_aaron: Terrain optimisation code needs to know whether SW TnL is being used
 
 	// set default render caps in constructor
 	FRenderCaps()
 	:	MaxSimultaneousTerrainLayers(1),
+		MaxMergedTerrainLayers(1),
 		PixelShaderVersion(0),
 		HardwareTL(0)
 	{}
