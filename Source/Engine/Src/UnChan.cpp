@@ -941,9 +941,8 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 	{
 		// Save current properties.
 		//debugf(TEXT("Rep %s: %i"),FieldCache->Field->GetFullName(),RepIndex);
-		// Role may be one of the properties: the two notifications come as a pair whatever it becomes.
-		const UBOOL bNotify = FieldCache != NULL && Actor->Role != ROLE_Authority;
-		if ( bNotify )
+		UBOOL bHasFieldCache = (FieldCache != NULL);
+		if ( bHasFieldCache && (Actor->Role != ROLE_Authority) )
 			Actor->PreNetReceive();
 
 		// Receive properties from the net.
@@ -959,8 +958,6 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			{
 				// Not an element of this property.
 				debugf( NAME_DevNet, TEXT("Received element %i of %s in %s"), Element, It->GetName(), Actor->GetFullName() );
-				if ( bNotify )
-					Actor->PostNetReceive();
 				Bunch.SetInError();
 				return;
 			}
@@ -1030,16 +1027,20 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		unguard;
 
 		// Process important changed properties.
-		if ( bNotify )
-			Actor->PostNetReceive();
-		if ( bJustSpawned )
+		if ( Actor->Role != ROLE_Authority )
 		{
-			bJustSpawned = 0;
-			if ( Actor && Actor->Role != ROLE_Authority )
+			if ( bHasFieldCache )
+				Actor->PostNetReceive();
+			if( bJustSpawned && Actor )
+			{
+				bJustSpawned = 0;
 				Actor->eventPostNetBeginPlay();
+			}
+			if ( !Actor )
+				return;	// destroyed by its own properties
 		}
-		if ( !Actor )
-			return;	// destroyed by its own properties
+		else
+			bJustSpawned = 0;
 
 		// Handle function calls.
 		if( FieldCache && FlagCast<UFunction,CLASS_IsAUFunction>(FieldCache->Field) )
