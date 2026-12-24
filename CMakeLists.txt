@@ -952,6 +952,12 @@ else() # gl4es
   endif()
 endif()
 
+# The render devices' test program (Source/GLTest), native Linux and the web.
+option(UE_BUILD_GLTEST "Build GLTest, which draws synthetic scenes through the GL render devices" OFF)
+if(UE_BUILD_GLTEST AND (EMSCRIPTEN OR (UE_HAS_OPENGLDRV AND NOT MINGW)))
+  add_subdirectory(Source/GLTest)
+endif()
+
 # Optional Pixomatic software render device (-SOFTWARERENDERER). Native only.
 if(USE_PIXOMATIC AND NOT EMSCRIPTEN)
   add_subdirectory(Source/PixoDrv)

@@ -107,6 +107,7 @@ anything else shipped beside them from their `System/` folder.
 | `UE_PIXODRV_O0` | OFF | compile PixoDrv at `-O0` (a diagnostic). |
 | `UE_KARMA_O2_FILES`, `UE_KARMA_O2_OPTIONS`, `UE_KARMA_PIN_WEB` | empty, `-O2`, OFF | measure the recovered Karma's `-O0` pin (below). |
 | `UE_ENGINE_TU_FILES`, `UE_ENGINE_TU_OPTIONS` | empty | extra compile options for matching Engine sources (a bisect aid). |
+| `UE_BUILD_GLTEST` | OFF | native Linux: build `GLTest`, which draws synthetic scenes through OpenGLDrv or OpenGL4Drv without game assets; `tools/dev/gltest/run.sh <build dir> <out dir>` compares them. |
 | `KD_CENSUS` | OFF | instrument the recovered Karma with a per-function call counter (never a shipping build). |
 | `GL4ES_GIT_REPOSITORY`, `GL4ES_GIT_TAG` | `10-p/gl4es`, `ufront` | the GL4ES source; stock upstream is `ptitSeb/gl4es` `v1.1.6` (wrong cubemaps). |
 | `KARMA_DECOMP_GIT_TAG` | `main` | the metoolkit-karma-decomp revision. |
