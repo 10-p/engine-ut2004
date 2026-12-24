@@ -222,7 +222,7 @@ bool UWebResponse::ValidWebFile(const FString &Filename)
 {
 FString olddir(GFileManager->GetDefaultDirectory());
 
-	// Never, ever allow a ini file or the CD key to be sent
+	// Never, ever allow a ini file to be sent
 
 	if ( Filename.Caps().InStr(TEXT(".INI"))>=0 || Filename.Caps().InStr(TEXT("CDKEY"))>=0 )
 		return false;
@@ -262,7 +262,7 @@ FString olddir(GFileManager->GetDefaultDirectory());
 	FString fullpath(GFileManager->GetDefaultDirectory());
 	GFileManager->SetDefaultDirectory(*olddir);
 
-	// The root itself or something below it, not a neighbour whose name starts the same.
+	// The web root and what is below it.
 	const TCHAR Next = fullpath.Len() > WebRootRealPath.Len() ? (*fullpath)[WebRootRealPath.Len()] : 0;
 	if (fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath || (Next && Next != '/' && Next != '\\' && WebRootRealPath.Right(1) != TEXT("/") && WebRootRealPath.Right(1) != TEXT("\\")))
 	{

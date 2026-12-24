@@ -871,8 +871,7 @@ IMPLEMENT_CLASS(UObject);
 -----------------------------------------------------------------------------*/
 
 //
-// The settings file that a class or an object names. A server's scripts give a plain name, for an ini in System; the
-// game's own and those of a server or a local game may place theirs.
+// The settings file that a class or an object names.
 //
 static const TCHAR* SafeConfigName( const TCHAR* Name )
 {

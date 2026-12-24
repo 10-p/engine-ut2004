@@ -345,11 +345,9 @@ void UObject::execUndefined( FFrame& Stack, RESULT_DECL  )
 // Reading through None //
 //////////////////////////
 
-// An expression read through None has an empty result. The compiled script only knows the size of that in the 32-bit
-// game: 4 for an object reference, and 0 for text and dynamic arrays. So the context clears that much and leaves the
-// address in GNoneResult, and whoever knows the type of a result that was not empty before clears the rest: an
-// assignment (execLet), an optional parameter with a default (P_GET_..._OPTX) and a case. Each of them takes the
-// address back at once: a value can follow at the same place.
+// An expression read through None has an empty result. The context leaves its address in GNoneResult; an assignment
+// (execLet), an optional parameter with a default (P_GET_..._OPTX) and a case know the type, empty it and take the
+// address back.
 
 static void ClearResult( UProperty* Property, void* Result )
 {
