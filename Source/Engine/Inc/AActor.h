@@ -131,14 +131,11 @@
 
 	FLOAT LifeFraction()
 	{
-		#ifdef _WIN32  // !!! FIXME: why do we get NaNs here? --ryan.
-		return Clamp( 1.f - LifeSpan / GetClass()->GetDefaultActor()->LifeSpan, 0.f, 1.f );
-		#else
+		// Without a life span of the class to compare with, an actor that has one is at its start.
 		FLOAT ParentLifeSpan = GetClass()->GetDefaultActor()->LifeSpan;
 		if (ParentLifeSpan == 0.f)
-			return 1.f;
+			return LifeSpan > 0.f ? 0.f : 1.f;
 		return Clamp( 1.f - LifeSpan / ParentLifeSpan, 0.f, 1.f );
-		#endif
 	}
 	FVector GetCylinderExtent() const {return FVector(CollisionRadius,CollisionRadius,CollisionHeight);}
 
