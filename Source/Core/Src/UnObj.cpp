@@ -3725,7 +3725,7 @@ ULinkerLoad* UObject::GetPackageLinker
 		// If we're in the editor (and not running from UCC) we don't want this to be a fatal error.
 		if( GIsEditor && !GIsUCC )
 		{
-			EdLoadErrorf( FEdLoadError::TYPE_FILE, InFilename ? InFilename : InOuter ? InOuter->GetPathName() : TEXT("NULL") );
+			EdLoadErrorf( FEdLoadError::TYPE_FILE, TEXT("%s"), InFilename ? InFilename : InOuter ? InOuter->GetPathName() : TEXT("NULL") );
 			debugf( LocalizeError(TEXT("FailedLoad"),TEXT("Core")), InFilename ? InFilename : InOuter ? InOuter->GetName() : TEXT("NULL"), Error);
 		}
 		else

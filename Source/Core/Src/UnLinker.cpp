@@ -742,7 +742,7 @@ void ULinkerLoad::VerifyImport( INT i )
 				else
 				{
 					if( GIsEditor && !GIsUCC )
-						EdLoadErrorf( FEdLoadError::TYPE_RESOURCE, *GetImportFullName(i) );
+						EdLoadErrorf( FEdLoadError::TYPE_RESOURCE, TEXT("%s"), *GetImportFullName(i) );
 					debugf( NAME_Warning, TEXT("Missing %s %s"), FindClass->GetName(), *GetImportFullName(i) );
 					SafeReplace = 1;
 				}
