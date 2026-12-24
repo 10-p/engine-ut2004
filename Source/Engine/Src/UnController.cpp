@@ -1557,7 +1557,8 @@ void AController::execMoveToward( FFrame& Stack, RESULT_DECL )
 			}
 		}
 
-		if ( !NavGoal->bNeverUseStrafing && !NavGoal->bForceNoStrafing )
+		// (A dodge may have picked a target that is no navigation point.)
+		if ( NavGoal && !NavGoal->bNeverUseStrafing && !NavGoal->bForceNoStrafing )
 		{
 			if ( CurrentPath )
 		    {
