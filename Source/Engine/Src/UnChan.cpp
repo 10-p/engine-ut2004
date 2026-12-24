@@ -381,6 +381,8 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 			InRec = InRec->Next;
 			NumInRec--;
 			UBOOL Deleted = ReceivedSequencedBunch( *Release );
+			if( Release->IsCriticalError() )
+				Bunch.SetInError();	// The connection looks at the bunch that came last.
 			delete Release;
 			if( Deleted )
 				return;
