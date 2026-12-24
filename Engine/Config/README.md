@@ -19,6 +19,7 @@ leaves out the derived `UT2004.ini` / `User.ini` so an install copy cannot shado
 | `[SDL2Drv.SDL2Client]` | The client settings (window sizes, brightness, detail levels), `BorderlessFullscreen` (native desktop: True makes fullscreen SDL's desktop fullscreen at the display's own resolution and leaves `FullscreenViewportX/Y` as they are; False is exclusive fullscreen at the mode nearest them; `BUILD.md`), `UseJoystick` (game pads, on by default), `PadCursorSeconds` (the seconds a pad's left stick at full tilt takes the menu cursor across the viewport's width, 3.0), `PadWalkTilt` (with `PadTiltSpeed=False`, a switch the default inis leave out, the move stick tilted out of its deadzone but less than this walks, 0.5; 0 never). |
 | `[GL4ESDrv.GL4ESRenderDevice]` | Every GL4ESDrv option, listed in full, but `UseBicubicLightmaps` (True when absent). An `AsyncShaders` key a saved ini keeps is not read: gl4es always builds new fixed-function programs in the background. `NumAASamples` is the MSAA sample count (0 = off): native 0, web 4. Web: `UseVBO=True` and `DefaultTexMipBias`. |
 | `[OpenGLDrv.OpenGLRenderDevice]` | The desktop GL renderer's options, matching GL4ESDrv's where shared: `NumAASamples=0`, `UseRenderTargets=True`, `LevelOfAnisotropy=16.0`. |
+| `[OpenGL4Drv.OpenGL4RenderDevice]` | The native OpenGL 4.1 / OpenGL ES 3.0 / WebGL 2 renderer's options, listed in full. `NumAASamples`: native 0, web 4. `UseOpenGLES=True` asks for an OpenGL ES 3.0 context on the desktop. `UseGeneralShader=True` draws every pass with the general program and builds no other. |
 | `[PixoDrv.PixoRenderDevice]` | The Pixomatic software renderer's options. |
 | `[ALAudio.ALAudioSubsystem]` | OpenAL Soft: `UseEAX=True` (its effects), `UseHRTF=False` (headphone virtualisation, the player's choice). |
 | `[WebRTCDrv.WebRTCNetDriver]` | The browser-to-browser net driver: downloads allowed, 1000000 rates, 120 Hz tick, 256 MB download cap. |
@@ -55,7 +56,7 @@ Every file above (the native, web and Android sets) opens with a section of its 
 
 ```ini
 [ConfigVersion]
-Version=2
+Version=5
 ```
 
 `appInit` makes a player's `UT2004.ini` and `User.ini` as byte copies of `Default.ini` and `DefUser.ini` when they are
@@ -82,3 +83,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
 | 2 | Nothing it uses: the web `Default.ini` no longer has `[SDL2Drv.SDL2Client] WebGLVersion` (the page is always WebGL 2), so a web `UT2004.ini` of version 1 keeps a `WebGLVersion=1` that nothing reads; a native or Android `UT2004.ini` the client saved may hold it too. |
 | 3 | `[ufront.AutoFOV] UIFit=0` (the native, web and Android sets): the key; without it the engine draws the HUD and the menus over the whole window, as with 0. |
+| 4 | `[OpenGL4Drv.OpenGL4RenderDevice]` (every set): the section; without it OpenGL4Drv runs with its compiled defaults, which differ in `NumAASamples=4` on the desktop. |

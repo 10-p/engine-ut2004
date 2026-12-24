@@ -110,6 +110,7 @@ static void AndroidRedirectStdioToLogcat()
 #if UE_RENDER_GL4ESDRV
 #include "GL4ESDrv.h"
 #endif
+#include "OpenGL4DrvRegister.h"
 #include "UnNet.h"
 #include "UnFractal.h"
 #include "ALAudio.h"
@@ -946,6 +947,7 @@ static const FRenderSwitch GRenderSwitches[] =
 	// -RENDERER switch           render device                          coupled SDL viewport (NULL = keep current)
 	{ TEXT("GL4ESRENDERER"),    TEXT("GL4ESDrv.GL4ESRenderDevice"),   TEXT("SDL2Drv.SDL2Client") }, // GLES2/WebGL through gl4es
 	{ TEXT("OPENGLRENDERER"),   TEXT("OpenGLDrv.OpenGLRenderDevice"), TEXT("SDL2Drv.SDL2Client") }, // desktop GL
+	{ TEXT("OPENGL4RENDERER"),  TEXT("OpenGL4Drv.OpenGL4RenderDevice"), TEXT("SDL2Drv.SDL2Client") }, // OpenGL 4.1 core / OpenGL ES 3.0 / WebGL 2
 	{ TEXT("SOFTWARERENDERER"), TEXT("PixoDrv.PixoRenderDevice"),     NULL                       }, // Pixomatic (32-bit x86 native)
 	{ TEXT("NULLRENDERER"),     TEXT("Engine.NullRenderDevice"),      NULL                       }, // GPU-free (always available)
 };
@@ -1185,6 +1187,7 @@ int main(int argc, char **argv)
 #if UE_RENDER_GL4ESDRV
         AUTO_INITIALIZE_REGISTRANTS_GL4ESDRV;
 #endif
+        AUTO_INITIALIZE_REGISTRANTS_OPENGL4DRV;
         #if USE_PIXOMATIC
         AUTO_INITIALIZE_REGISTRANTS_PIXODRV;
         #endif
@@ -1220,6 +1223,7 @@ extern BYTE GLoadedOpenGLDrv; snprintf(&blah, 1, "%d", (int) GLoadedOpenGLDrv);
 #if UE_RENDER_GL4ESDRV
 extern BYTE GLoadedGL4ESDrv; snprintf(&blah, 1, "%d", (int) GLoadedGL4ESDrv);
 #endif
+extern BYTE GLoadedOpenGL4Drv; snprintf(&blah, 1, "%d", (int) GLoadedOpenGL4Drv);
 extern BYTE GLoadedALAudio; snprintf(&blah, 1, "%d", (int) GLoadedALAudio);
 #endif
 

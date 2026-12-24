@@ -174,8 +174,9 @@ through OpenSL ES and is built without C++20 modules (`ALSOFT_ENABLE_MODULES=OFF
 
 | Switch | Render device | Built in |
 |---|---|---|
-| `-GL4ESRENDERER` | `GL4ESDrv.GL4ESRenderDevice` | every build (the only GL device on the web and Android; the web ini's default) |
+| `-GL4ESRENDERER` | `GL4ESDrv.GL4ESRenderDevice` | every build (the default on the web and Android) |
 | `-OPENGLRENDERER` | `OpenGLDrv.OpenGLRenderDevice` | native and Windows (the native ini's default) |
+| `-OPENGL4RENDERER` | `OpenGL4Drv.OpenGL4RenderDevice` | every build (never the default) |
 | `-SOFTWARERENDERER` | `PixoDrv.PixoRenderDevice` | 32-bit native and Windows (`USE_PIXOMATIC`) |
 | `-NULLRENDERER` | `Engine.NullRenderDevice` | every build |
 
@@ -193,10 +194,20 @@ the first two replacements off.
 - `[<Device>] NumAASamples` (OpenGLDrv, GL4ESDrv; 0 = off): MSAA sample count. The native ini ships 0, the web ini
   4. On the web it decides the WebGL `antialias` flag only. An ini without the key is read through the old
   `MultisampleBuffers`/`MultisampleSamples` pair.
-- DXT textures (GL4ESDrv) go to the GPU as they are where it has S3TC. Where it has not, gl4es transcodes them at
-  upload to ASTC 4x4 (decoded at 8-bit precision where the GPU offers it) or ETC2, and only with neither decodes them
-  to RGBA8 (`LIBGL_AVOID16BITS`). The transcode happens in the texture precache at level load (`Finished precaching
-  textures in <s> seconds`).
+- OpenGL4Drv draws every pass with a GLSL program, on an OpenGL 4.1 core context (the newest macOS has), an OpenGL ES
+  3.0 one or WebGL 2; `[OpenGL4Drv.OpenGL4RenderDevice] UseOpenGLES=True` asks for ES 3.0 on the desktop, and a GPU
+  without OpenGL 4.1 gets it anyway. `Source/OpenGL4Drv/Src/OpenGL4Programs.cpp` generates a program per kind of pass
+  and draws with one general program until the driver has built the pass's own in the background.
+  `UseGeneralShader=True` there draws with the general program only; `-UFRONTLOG` logs what is built. World-space
+  texture coordinates and spotlight directions follow D3D9Drv.
+  Terrain layers are blended in one pass: `ATerrainInfo::GenerateMergedPasses` groups the triangles by the layers they
+  show and `SetTerrainLayers` blends up to four bitmap layers in one program; triangles whose layers few others share
+  have a pass for each layer, as the other devices give every triangle.
+- DXT textures (GL4ESDrv, OpenGL4Drv) go to the GPU as they are where it has S3TC. Where it has not, they are
+  transcoded at upload to ASTC 4x4 (decoded at 8-bit precision where the GPU offers it) or ETC2, and only with neither
+  decoded to RGBA8 (`LIBGL_AVOID16BITS` in gl4es). gl4es does it for GL4ESDrv; OpenGL4Drv does it itself
+  (`Source/OpenGL4Drv/Src/GL4Transcode.cpp`) with the encoders of gl4es's `texencoders` library. The transcode
+  happens in the texture precache at level load (`Finished precaching textures in <s> seconds`).
 - OpenGLDrv and GL4ESDrv share their quality settings: render targets on (`UseRenderTargets`), 16x anisotropic
   filtering clamped to the GPU's maximum, all texture units, trilinear; an ini without the device's section gets
   them as compiled defaults.

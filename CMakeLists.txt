@@ -933,6 +933,7 @@ if(EMSCRIPTEN)
   if(UE_WITH_PROXYNET)
     add_subdirectory(Source/ProxyNetDrv)
   endif()
+  add_subdirectory(Source/OpenGL4Drv)
   set(UE_HAS_SDL2DRV ON)
   set(UE_HAS_GL4ESDRV ON)
 else() # gl4es
@@ -941,6 +942,8 @@ else() # gl4es
   add_subdirectory(Source/GL4ESDrv)
   set(UE_HAS_SDL2DRV ON)
   set(UE_HAS_GL4ESDRV ON)
+  # The native OpenGL 4.1 / OpenGL ES 3.0 device (-OPENGL4RENDERER).
+  add_subdirectory(Source/OpenGL4Drv)
   # OpenGLDrv on the same SDL2 stack: one binary carries both GL render devices and the player picks at
   # startup (-OPENGLRENDERER / -GL4ESRENDERER); see the stack note at the top.
   if(NOT EMSCRIPTEN AND NOT ANDROID)

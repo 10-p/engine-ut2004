@@ -845,6 +845,7 @@ public class MainActivity extends Activity {
     private static final String[][] RENDERERS = {
             { "", "The game's choice" },
             { "-GL4ESRENDERER", "GL4ES (OpenGL ES through gl4es)" },
+            { "-OPENGL4RENDERER", "OpenGL ES 3 (native, new)" },
             { "-NULLRENDERER", "Null (draws nothing: for debugging)" }
     };
 

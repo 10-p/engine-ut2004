@@ -1181,6 +1181,7 @@ UBOOL USDL2Viewport::ResizeViewport( DWORD NewBlitFlags, INT InNewX, INT InNewY,
     // GL context creation.
     // GL4ESDrv: GLES 2.0 context for GL4ES output.
     // OpenGLDrv: Compatibility profile for fixed-function pipeline.
+    // OpenGL4Drv: OpenGL 4.1 core or OpenGL ES 3.0.
     if( !GLContext )
     {
 #if defined(__EMSCRIPTEN__) && defined(__EMSCRIPTEN_PTHREADS__)
@@ -1245,7 +1246,22 @@ UBOOL USDL2Viewport::ResizeViewport( DWORD NewBlitFlags, INT InNewX, INT InNewY,
 #else
         // Check which render device is active.
         const TCHAR* RenDevStr = GConfig->GetStr(TEXT("Engine.Engine"), TEXT("RenderDevice"), TEXT("System"));
-        if( appStrfind(RenDevStr, TEXT("GL4ESDrv")) )
+        const UBOOL IsOpenGL4 = appStrfind(RenDevStr, TEXT("OpenGL4Drv")) != NULL;
+        UBOOL WantES = 0;
+        if( IsOpenGL4 )
+        {
+            // OpenGL4Drv: OpenGL 4.1 core (forward compatible, which macOS requires), or OpenGL ES 3.0.
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+            WantES = 1;
+#else
+            GConfig->GetBool( RenDevStr, TEXT("UseOpenGLES"), WantES, TEXT("System") );
+#endif
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, WantES ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, WantES ? 3 : 4 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, WantES ? 0 : 1 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_FLAGS, WantES ? 0 : SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG );
+        }
+        else if( appStrfind(RenDevStr, TEXT("GL4ESDrv")) )
         {
             // GL4ESDrv: create GLES2 context for GL4ES output.
             SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES );
@@ -1267,6 +1283,16 @@ UBOOL USDL2Viewport::ResizeViewport( DWORD NewBlitFlags, INT InNewX, INT InNewY,
 #endif
         }
         GLContext = SDL_GL_CreateContext( Window );
+        if( !GLContext && IsOpenGL4 && !WantES )
+        {
+            // A GPU without OpenGL 4.1 may still have OpenGL ES 3.0.
+            debugf( NAME_Warning, TEXT("No OpenGL 4.1 core context (%s); trying OpenGL ES 3.0"), appFromAnsi(SDL_GetError()) );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 0 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_FLAGS, 0 );
+            GLContext = SDL_GL_CreateContext( Window );
+        }
         if( !GLContext )
         {
             debugf( NAME_Warning, TEXT("SDL_GL_CreateContext failed: %s"), appFromAnsi(SDL_GetError()) );
