@@ -1442,13 +1442,7 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 	{
 		// Receiving a file sent from the other side.  If Bunch.GetNumBytes()==0, it means the server refused to send the file.
 		if( Download )
-		{
 			Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
-
-			// A download that failed is over.
-			if( *Download->Error && !Bunch.bClose )
-				Close();
-		}
 	}
 	else
 	{
