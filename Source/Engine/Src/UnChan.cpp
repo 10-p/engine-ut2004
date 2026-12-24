@@ -1629,6 +1629,8 @@ void UVoiceChannel::SendVoicePacket( FVoiceInfo* VoiceInfo )
 
 	Bunch << PacketType;
 	Bunch.Serialize( VoiceInfo->PacketData, VoiceInfo->PacketSize );
+	if( Bunch.IsError() )
+		return;
 
 	SendBunch( &Bunch, 1 );
 
@@ -1651,6 +1653,12 @@ void UVoiceChannel::SendStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketType 
 	BYTE BytePacketType = PacketType;
 	
 	Bunch << BytePacketType;
+	if( Bunch.IsError() )
+	{
+		// More is waiting than the buffer holds: the two sides cannot be brought back in step.
+		Connection->State = USOCK_Closed;
+		return;
+	}
 	Bunch << *InVoiceInfo;
 
 	SendBunch( &Bunch, 0 );	// Don't merge status packets so error handling code can safely skip the received bunch without major repercussions in cases of error.
