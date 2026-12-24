@@ -96,6 +96,7 @@ anything else shipped beside them from their `System/` folder.
 | Option | Default | Effect |
 |---|---|---|
 | `UE_ALLOW_64BIT` | OFF | x86 Linux/Windows build x86_64 instead of `-m32` (`native64`, `windows64`). `UE_PTR_BYTES` is the width the build produces. |
+| `UE_ANDROID_ARM64_NOSIMD` | OFF | Android arm64-v8a, for the emulator only: `-march=armv8-a+nosimd` for every module (Gradle's `-Parm64NoSimd`, "Android"). |
 | `UE_ASSETS_DIR` | (none) | web presets: the UT2004 folder holding `System/` (required). |
 | `UE_WEB_PERF`, `UE_WEB_DEBUG` | OFF | the web build mode: `-O3 -g0` / `-O0 -g`; neither = `-O2 -g`. Set by the presets. |
 | `UE_WEB_ASSERTIONS` | OFF | assertions + exception catching on top of the perf build (a diagnostic build). |
@@ -315,6 +316,7 @@ cd Android
 #   -Psdl2Dir=<path>     a local SDL2 checkout (or SDL2_SOURCE_DIR)
 #   -Pgl4esDir=<path>    a local gl4es checkout (or GL4ES_SOURCE_DIR)
 #   -Px86abi             also 32-bit x86 (an emulator control, not for shipping)
+#   -Parm64NoSimd        arm64-v8a without AdvSIMD (UE_ANDROID_ARM64_NOSIMD), for the emulator only
 ```
 
 - Signing: every variant is signed with the key the Gradle property `ueAndroidSigning` names, a properties file kept
@@ -326,6 +328,11 @@ cd Android
   APK and installed into the game folder's `System/` before every start, only where they differ, so the pad layout
   (the right stick's click is Use) comes with the app. `UT2004.ini` and `User.ini` are never installed: the engine
   derives them from these on a folder without them, and a `User.ini` that exists keeps its own bindings.
+- arm64-v8a is the NDK's `armv8-a` with AdvSIMD, as a device runs it. The emulator's ARM translation
+  (`libndk_translation`) has no AdvSIMD scalar float-to-integer conversion (`fcvtzs Sd, Sn`), which clang emits for
+  float round trips, so a device build stops there (SIGILL). `-Parm64NoSimd` builds arm64-v8a for the emulator without
+  AdvSIMD and marks the APK's version name `-arm64nosimd`: `llvm-objdump -d <so> | grep -cE
+  'fcvt[zmnpa][su]\s+[sd][0-9]+, [sd][0-9]+'` is 0 for every `.so` of it. armeabi-v7a and x86_64 need nothing.
 - The Gradle daemon runs on an installed JDK 17 (`Android/gradle/gradle-daemon-jvm.properties`), whatever `java` is
   on the `PATH` or Android Studio's own JDK.
 - The SDK in `/usr/lib/android-sdk` is read-only, so a part the Gradle plugin would download instead fails the build
