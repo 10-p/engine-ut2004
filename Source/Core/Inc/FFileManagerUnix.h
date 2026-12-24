@@ -384,6 +384,10 @@ public:
         TCHAR tmp[PATH_MAX];
 		FILE* File = NULL;
 
+        if ( (FakeFilename == NULL) ||
+             (appStrlen(FakeFilename) + appStrlen(BaseDir) >= PATH_MAX) )
+            return NULL;
+
 		if ( BaseDir[0] )   // Use home dir?
         {
     		appStrcpy( tmp, BaseDir );
@@ -639,9 +643,13 @@ public:
 		guard(FFileManagerUnix::FindFiles);
 		TArray<FString> Result;
 
+        if ( (FakeFilename == NULL) ||
+             (appStrlen(FakeFilename) + appStrlen(BaseDir) >= PATH_MAX) )
+            return Result;
+
 		if ( BaseDir[0] )
         {
-    		TCHAR* tmp = appStaticString1024();
+    		TCHAR tmp[PATH_MAX];
     		appStrcpy( tmp, BaseDir );
 		    TCHAR* Filename = appStrcat( tmp, FakeFilename );
 			SearchDirectory( Result, Filename, Files, Directories );
