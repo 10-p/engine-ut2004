@@ -1114,7 +1114,7 @@ static void SetNetClient( UClient* Client, UBOOL bNetClient )
 	if( GIsNetClient && !bNetClient && Client )
 		for( INT i=0; i<Client->Viewports.Num(); i++ )
 		{
-			UConsole* Console = Client->Viewports(i)->Console;
+			UObject* Console = Client->Viewports(i)->Console;
 			UArrayProperty* Waiting = Console ? FindField<UArrayProperty>( Console->GetClass(), TEXT("BufferedConsoleCommands") ) : NULL;
 			if( Waiting )
 				Waiting->DestroyValue( (BYTE*)Console + Waiting->Offset );
