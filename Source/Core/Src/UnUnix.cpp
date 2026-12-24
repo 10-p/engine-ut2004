@@ -2874,6 +2874,8 @@ static BOOL WINAPI appWinConsoleCtrl( DWORD CtrlType )
 		Name = "Signal: console closed";
 	else
 		return FALSE;
+	if( !GIsRunning )
+		return FALSE;	// Only the main loop polls the flag: outside it the event ends the program, as SIGINT does.
 	if( InterlockedIncrement( &Events ) == 1 )
 	{
 		printf( "%s\nRequesting Exit.\n", Name );
