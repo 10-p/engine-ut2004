@@ -1244,6 +1244,9 @@ CORE_API FArchive& operator<<( FArchive& Ar, FLabelEntry &Label )
 
 
 
+// Where the skip offset of the last object context lies; of nested ones the outermost ends last.
+static INT GContextSkipCode = 0;
+
 //
 // Serialize an expression to an archive.
 // Returns expression token.
@@ -1406,9 +1409,11 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		case EX_Context:
 		{
 			SerializeExpr( iCode, Ar ); // Object expression.
+			const INT SkipCode = iCode;
 			XFER(_WORD); // Code offset for NULL expressions.
 			XFER(BYTE); // Zero-fill size if skipped.
 			SerializeExpr( iCode, Ar ); // Context expression.
+			GContextSkipCode = SkipCode;
 			break;
 		}
 		case EX_ArrayElement:
@@ -1505,8 +1510,25 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 		}
 		case EX_Iterator:
 		{
+			const INT ExprCode = iCode;
 			SerializeExpr( iCode, Ar ); // Iterator expr.
+			const INT CallEnd = iCode;
 			XFER(_WORD); // Code offset.
+			if( Ar.IsLoading() && (Script(ExprCode)==EX_Context || Script(ExprCode)==EX_ClassContext) )
+			{
+				// The compiler lets a None object skip the iterator's call alone, and the end offset behind it would run
+				// as code. There is nothing to iterate over, so it leaves the loop.
+				_WORD Skip, EndCode;
+				appMemcpy( &Skip, &Script(GContextSkipCode), sizeof(Skip) );
+				appMemcpy( &EndCode, &Script(CallEnd), sizeof(EndCode) );
+				const INT SkipFrom  = GContextSkipCode + sizeof(_WORD) + sizeof(BYTE);
+				const INT LeaveLoop = EndCode + 1 - SkipFrom;
+				if( SkipFrom+Skip==CallEnd && LeaveLoop>Skip && LeaveLoop<=MAXWORD )
+				{
+					Skip = LeaveLoop;
+					appMemcpy( &Script(GContextSkipCode), &Skip, sizeof(Skip) );
+				}
+			}
 			break;
 		}
 		case EX_Switch:
