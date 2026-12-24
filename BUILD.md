@@ -85,7 +85,8 @@ Every Linux and Windows preset also builds the command-line tool, headless (no r
 `build-<preset>/Source/UCC/ucc-bin` on Linux, `ucc.exe` on Windows. It runs the dedicated server
 (`./ucc-bin server "DM-Rankin?game=XGame.xDeathMatch" -port=7777`) and the commandlets but `make` and the editor
 ones (no Editor target is built); it reads `UT2004.ini` and writes `ucc.log`. SIGTERM (Linux) or the console's
-Ctrl-C (Windows) asks a server to exit cleanly.
+Ctrl-C (Windows) asks a server to exit cleanly; Ctrl-C before its main loop, or in another commandlet, ends the program
+at once. `./ucc-bin help` lists the commandlets; a name it does not know ends it with exit code 1.
 
 The Linux binaries carry the RUNPATH `.` and nothing else (CMake's build RPATH is off): they find `libopenal.so` and
 anything else shipped beside them from their `System/` folder.
