@@ -1260,7 +1260,9 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 			TCHAR Filename[256], SavedPortal[256];
 			appSprintf( Filename, TEXT("%s") PATH_SEPARATOR TEXT("Game%i.usa"), *GSys->SavePath, GLevel->GetLevelInfo()->HubStackLevel-1 );
 			appStrncpy( SavedPortal, *URL.Portal, ARRAY_COUNT(SavedPortal) );
-			URL = FURL( &URL, Filename, TRAVEL_Partial );
+			// The file goes in by itself: in a URL's text a slash ends the map's name.
+			URL = FURL( &URL, TEXT("Game"), TRAVEL_Partial );
+			URL.Map = Filename;
 			URL.Portal = SavedPortal;
 		}
 		else return 0;
@@ -1277,9 +1279,12 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Handle loadgame.
 		guard(LoadURL);
-		FString Error, Temp=FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("Save%i.usa?load"), *GSys->SavePath, appAtoi(Option) );
+		FString Error, Temp=FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("Save%i.usa"), *GSys->SavePath, appAtoi(Option) );
 		debugf(TEXT("Loading save game %s"),*Temp);
-		if( LoadMap(FURL(&LastURL,*Temp,TRAVEL_Partial),NULL,NULL,Error) )
+		// The file goes in by itself: in a URL's text a slash ends the map's name.
+		FURL SaveURL( &LastURL, TEXT("Save?load"), TRAVEL_Partial );
+		SaveURL.Map = Temp;
+		if( LoadMap(SaveURL,NULL,NULL,Error) )
 		{
 			// Copy the hub stack.
 			INT i;
