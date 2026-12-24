@@ -59,6 +59,7 @@ public:
 	}
 
 	virtual void OnReceivedData( FIpAddr SrcAddr, BYTE* Data, INT Count );
+	void Answer( FIpAddr SrcAddr, BYTE* Data, INT Count );
 	void SendPing( FArchive& Ar );
 	void SendSmallPing( FArchive& Ar );
 	void SendRules( FArchive& Ar );
@@ -802,6 +803,14 @@ public:
 void FServerQueryInterface::OnReceivedData( FIpAddr SrcAddr, BYTE* Data, INT Count )
 {
 	guard(FServerQueryInterface::OnReceivedData);
+	if( AllowStatusAnswer( SrcAddr.Addr ) )
+		Answer( SrcAddr, Data, Count );
+	unguard;
+}
+
+void FServerQueryInterface::Answer( FIpAddr SrcAddr, BYTE* Data, INT Count )
+{
+	guard(FServerQueryInterface::Answer);
 
 //	GWarn->Logf(TEXT("Received %d bytes from %s"), Count, *SrcAddr.GetString(1) );
 
@@ -922,8 +931,10 @@ FServerLANInterface::FServerLANInterface( INT InPort, class FMasterServerUplinkL
 void FServerLANInterface::OnReceivedData( FIpAddr SrcAddr, BYTE* Data, INT Count )
 {
 	guard(FServerLANInterface::OnReceivedData);
+	if( !AllowStatusAnswer( SrcAddr.Addr ) )
+		return;
 	Uplink->Actor->eventRefresh();
-	ReplyInterface->OnReceivedData( SrcAddr, Data, Count );
+	ReplyInterface->Answer( SrcAddr, Data, Count );
 	unguard;
 }
 

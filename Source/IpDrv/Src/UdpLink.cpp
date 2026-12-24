@@ -168,6 +168,28 @@ void AUdpLink::execSendBinary( FFrame& Stack, RESULT_DECL )
 }
 
 //
+// Whether a link answers status queries.
+//
+static UBOOL IsStatusLink( UClass* Class )
+{
+	for( UClass* C=Class; C; C=C->GetSuperClass() )
+		if( !appStricmp( C->GetName(), TEXT("UdpGamespyQuery") ) )
+			return 1;
+	return 0;
+}
+
+//
+// Whether a query is answered. One text can ask several questions; no browser asks more than 8 at once.
+//
+static UBOOL AllowQuery( const BYTE* Text, INT Count, DWORD Addr )
+{
+	INT Slashes = 0;
+	for( INT i=0; i<Count; i++ )
+		Slashes += Text[i]=='\\';
+	return Slashes<=16 && AllowStatusAnswer( Addr );
+}
+
+//
 // Time passes...
 //
 UBOOL AUdpLink::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
@@ -181,8 +203,18 @@ UBOOL AUdpLink::Tick( FLOAT DeltaTime, enum ELevelTick TickType )
 			BYTE Buffer[MAXRECVDATASIZE];
 			sockaddr_in FromAddr;
 			SOCKLEN FromSize = sizeof(FromAddr);
-			INT Count = recvfrom( GetSocket(), (char*)Buffer, ARRAY_COUNT(Buffer)-1, MSG_NOSIGNAL, (sockaddr*)&FromAddr, &FromSize );
-			if( Count!=SOCKET_ERROR )
+			INT Count, Dropped = 0;
+			UBOOL bAnswer = 1;
+			const UBOOL bStatus = IsStatusLink( GetClass() );
+			do
+			{
+				FromSize = sizeof(FromAddr);
+				Count = recvfrom( GetSocket(), (char*)Buffer, ARRAY_COUNT(Buffer)-1, MSG_NOSIGNAL, (sockaddr*)&FromAddr, &FromSize );
+				if( bStatus && Count!=SOCKET_ERROR )
+					bAnswer = AllowQuery( Buffer, Count, ntohl( FromAddr.sin_addr.s_addr ) );
+			}
+			while( !bAnswer && Count!=SOCKET_ERROR && ++Dropped<256 );
+			if( Count!=SOCKET_ERROR && bAnswer )
 			{
 				FIpAddr Addr;
 				Addr.Addr = ntohl( FromAddr.sin_addr.s_addr );

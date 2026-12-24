@@ -149,6 +149,9 @@ public:
 	virtual UBOOL NetworkError() { return SocketData.Socket == INVALID_SOCKET; }
 };
 
+// Whether a status query from an address is answered.
+IPDRV_API UBOOL AllowStatusAnswer( DWORD Addr );
+
 /*-----------------------------------------------------------------------------
 	FUdpLink
 -----------------------------------------------------------------------------*/

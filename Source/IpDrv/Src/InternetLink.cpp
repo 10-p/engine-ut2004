@@ -950,6 +950,53 @@ void FArchiveTcpWriter::Flush()
 	}
 }
 
+//
+// Whether a status query from an address is answered: 8 at once and then one a second for an address, 100 a second
+// for the server.
+//
+UBOOL AllowStatusAnswer( DWORD Addr )
+{
+	guard(AllowStatusAnswer);
+	struct FAsker
+	{
+		DWORD	Addr;
+		DOUBLE	Until;	// when all of its answers are free again
+	};
+	static FAsker Askers[1024];
+	static DOUBLE ServerUntil = 0.0;
+	const DOUBLE Now = appSeconds();
+
+	if( ServerUntil<Now || ServerUntil>Now+1.0 )
+		ServerUntil = Now;
+	if( ServerUntil > Now+0.99 )
+		return 0;
+
+	FAsker* Asker = NULL;
+	for( INT i=0; i<ARRAY_COUNT(Askers); i++ )
+	{
+		const UBOOL bWaiting = Askers[i].Until>Now && Askers[i].Until<=Now+8.0;
+		if( bWaiting && Askers[i].Addr==Addr )
+		{
+			Asker = &Askers[i];
+			break;
+		}
+		if( !bWaiting && !Asker )
+			Asker = &Askers[i];
+	}
+	if( !Asker )
+		return 0;
+	if( Asker->Addr!=Addr || Asker->Until<=Now || Asker->Until>Now+8.0 )
+		Asker->Until = Now;
+	if( Asker->Until > Now+7.0 )
+		return 0;
+
+	Asker->Addr   = Addr;
+	Asker->Until += 1.0;
+	ServerUntil  += 0.01;
+	return 1;
+	unguard;
+}
+
 /*-----------------------------------------------------------------------------
 	FUdpLink
 -----------------------------------------------------------------------------*/
