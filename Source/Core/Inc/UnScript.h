@@ -59,7 +59,7 @@ BYTE CORE_API GRegisterCast( INT CastCode, const Native& Func );
 #define P_GET_NAME_OPTX(var,def)      FName var=def;                       Stack.Step( Stack.Object, &var    );
 #define P_GET_NAME_REF(var)           FName var##T=NAME_None; GPropAddr=0; Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); FName*   var = GPropAddr ? (FName  *)GPropAddr:&var##T;
 #define P_GET_STR(var)                FString var;                         Stack.Step( Stack.Object, &var    );
-#define P_GET_STR_OPTX(var,def)       FString var(def); GNoneResult=NULL;  Stack.Step( Stack.Object, &var    ); if( GNoneResult==&var )var.Empty(); GNoneResult=NULL;
+#define P_GET_STR_OPTX(var,def)       FString var(def);                    Stack.Step( Stack.Object, &var    );
 #define P_GET_STR_REF(var)            FString var##T; GPropAddr=0;         Stack.Step( Stack.Object, &var##T ); if( GPropObject )GPropObject->NetDirty(GProperty); FString* var = GPropAddr ? (FString*)GPropAddr:&var##T;
 #define P_GET_OBJECT(cls,var)         cls*  var=NULL;                      Stack.Step( Stack.Object, &var    );
 #define P_GET_OBJECT_OPTX(cls,var,def)cls*  var=def; GNoneResult=NULL;     Stack.Step( Stack.Object, &var    ); if( GNoneResult==&var )var=NULL; GNoneResult=NULL;
