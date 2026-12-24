@@ -1433,8 +1433,8 @@ INT UMasterMD5Commandlet::DoQuickMD5(const TCHAR *Parms, FString& MD5, FString& 
 
 			// Here's a byte-safe version that assumes we're sending four bytes. Remove this when
 			//  fixing the above version.  --ryan.
-            appMD5Update16(&PMD5Context, (_WORD) NameEntry.Name[0]);
-            appMD5Update16(&PMD5Context, (_WORD) NameEntry.Name[1]);
+            appMD5Update16(&PMD5Context, (TCHARU) NameEntry.Name[0]);
+            appMD5Update16(&PMD5Context, (TCHARU) NameEntry.Name[1]);
 		}
 	}
 	

@@ -456,8 +456,8 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 
 			// Here's a byte-safe version that assumes we're sending four bytes. Remove this when
 			//  fixing the above version.  --ryan.
-            appMD5Update16(&PMD5Context, (_WORD) NameEntry.Name[0]);
-            appMD5Update16(&PMD5Context, (_WORD) NameEntry.Name[1]);
+            appMD5Update16(&PMD5Context, (TCHARU) NameEntry.Name[0]);
+            appMD5Update16(&PMD5Context, (TCHARU) NameEntry.Name[1]);
 		}
 	}
 	unguard;
@@ -915,7 +915,7 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 			if( Export.ClassIndex!=0 )
 				return NULL;
 			LoadClass = UClass::StaticClass();
-		check(LoadClass);
+		}
 		check(LoadClass->GetClass()==UClass::StaticClass());
 		if( (LoadClass->GetFName()==NAME_Camera) || (LoadClass->GetFName()==NAME_PlayerInput) )//oldver
 			return NULL;
