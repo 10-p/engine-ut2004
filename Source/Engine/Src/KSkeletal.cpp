@@ -355,6 +355,18 @@ void MEAPI KInitSkeletonKarma(USkeletalMeshInstance* inst)
 	MeFAsset  *skelAss = MeAssetDBLookupAssetByName(KGData->AssetDB, cSkelName);
 	RTN_WITH_ERR_IF(!skelAss, "(Karma): KInitSkeletonKarma: Asset not found.");
 
+	// An asset of another skeleton makes no ragdoll. (Part names are lower case.)
+	UBOOL bHasPart = 0;
+	for(boneIdx = 0; boneIdx<numBones && !bHasPart; boneIdx++)
+	{
+		char cPartName[512];
+		strncpy(cPartName, appToAnsi(*skelmesh->RefSkeleton(boneIdx).Name), 512);
+		cPartName[511] = 0;
+		strlwr(cPartName);
+		bHasPart = MeFAssetLookupPart(skelAss, cPartName) != NULL;
+	}
+	RTN_WITH_ERR_IF(!bHasPart, "(Karma): KInitSkeletonKarma: The mesh has none of the asset's bones.");
+
 	// Remove actor from collision hash before doing anything
 	// If we change the collision box before we remove it, we leave fragments.
 	guard(Disable Collision);
@@ -545,6 +557,58 @@ void MEAPI KInitSkeletonKarma(USkeletalMeshInstance* inst)
 
 	if(jointCount != MeFAssetGetJointCount(skelAss))
 		debugf(TEXT("(Karma): Not All Physics Joints Have Graphics Bones!"));
+
+	// A part without a graphics bone has no actor, and nothing would move or destroy it: it goes now, after the joints that
+	// hold it. Its geometry is then unused and goes below.
+	guard(UnusedParts);
+	TArray<McdModelID> UnusedModels;
+	MeAIModelIt modelIt;
+	MeAssetInstanceInitModelIterator(skelAssIns, &modelIt);
+	for(McdModelID model = MeAssetInstanceGetNextModel(&modelIt); model; model = MeAssetInstanceGetNextModel(&modelIt))
+		if(inst->KSkelModels.FindItemIndex(model) == INDEX_NONE)
+			UnusedModels.AddUniqueItem(model);
+
+	TArray<MdtConstraintID> UnusedJoints;
+	MeAIJointIt jointIt;
+	MeAssetInstanceInitJointIterator(skelAssIns, &jointIt);
+	for(MdtConstraintID joint = MeAssetInstanceGetNextJoint(&jointIt); joint; joint = MeAssetInstanceGetNextJoint(&jointIt))
+	{
+		UBOOL bUnused = inst->KSkelJoints.FindItemIndex(joint) == INDEX_NONE;
+		for(INT i=0; i<UnusedModels.Num() && !bUnused; i++)
+		{
+			MdtBodyID body = McdModelGetBody(UnusedModels(i));
+			bUnused = body && (MdtConstraintGetBody(joint, 0) == body || MdtConstraintGetBody(joint, 1) == body);
+		}
+		if(bUnused)
+			UnusedJoints.AddUniqueItem(joint);
+	}
+
+	for(INT i=0; i<UnusedJoints.Num(); i++)
+	{
+		INT Index = inst->KSkelJoints.FindItemIndex(UnusedJoints(i));
+		if(Index != INDEX_NONE)
+			inst->KSkelJoints(Index) = 0;
+
+		if(MdtConstraintIsEnabled(UnusedJoints(i)))
+			MdtConstraintDisable(UnusedJoints(i));
+		MdtConstraintDestroy(UnusedJoints(i));
+	}
+
+	for(INT i=0; i<UnusedModels.Num(); i++)
+	{
+		MdtBodyID body = McdModelGetBody(UnusedModels(i));
+		MeMatrix4Ptr tm = body ? 0 : McdModelGetTransformPtr(UnusedModels(i));
+		if(body)
+		{
+			MdtBodyDisable(body);
+			MdtBodyDestroy(body);
+		}
+
+		McdModelDestroy(UnusedModels(i));
+		if(tm)
+			MeMemoryAPI.destroyAligned(tm);
+	}
+	unguard;
 
 	// BUG WORKAROUND. 
 	// AssetInstanceCreate seems to create geometry, even if its not used.
