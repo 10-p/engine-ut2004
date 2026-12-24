@@ -1317,7 +1317,13 @@ void UActorChannel::ReplicateActor()
 		:	It->GetFName()==NAME_RemoteRole
 		?	ClassCache->GetFromField(Connection->Driver->RoleProperty)
 		:	ClassCache->GetFromField(It);
-		checkSlow(FieldCache);
+		if( !FieldCache )
+		{
+			// The other side has an older version of the package, without this property.
+			if( Recent.Num() )
+				It->CopySingleValue( &Recent(Offset), (BYTE*)Actor + Offset );
+			continue;
+		}
 
 		// Send property name and optional array index.
 		FBitWriterMark Mark( Bunch );

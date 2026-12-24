@@ -376,7 +376,8 @@ UBOOL UTcpNetDriver::InitBase( UBOOL Connect, FNetworkNotify* InNotify, FURL& UR
 		Error = FString::Printf( TEXT("%s: setsockopt SO_BROADCAST failed (%i)"), SOCKET_API, SocketError() );
 		return 0;
 	}
-	if( !SetSocketReuseAddr( Socket ) )
+	// Without this for a client: two of them on one machine would share a port, and each miss packets.
+	if( !Connect && !SetSocketReuseAddr( Socket ) )
 		debugf(TEXT("setsockopt with SO_REUSEADDR failed"));
 
 	if( !SetSocketRecvErr( Socket ) )
