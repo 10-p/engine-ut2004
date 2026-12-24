@@ -860,7 +860,7 @@ CORE_API void VARARGS appThrowf( const TCHAR* Fmt, ... )
 	GET_VARARGS(TempStr,ARRAY_COUNT(TempStr),Fmt,Fmt);
 	// Echo the reason to stdout first, as "[appThrowf] <reason>", so a throw that nothing catches still names
 	// its cause.
-	printf("[appThrowf] %s\n", TempStr);
+	printf("[appThrowf] %s\n", TCHAR_TO_ANSI(TempStr));
 	fflush(stdout);
 	throw( (const TCHAR*)TempStr );
 }
