@@ -999,7 +999,9 @@ void USDL2Viewport::ToggleFullscreen()
     else if( !(Actor->ShowFlags & SHOW_ChildWindow) )
     {
         debugf(TEXT("AttemptFullscreen"));
-        TryRenderDevice( TEXT("ini:Engine.Engine.RenderDevice"), INDEX_NONE, INDEX_NONE, 1 );
+        // The device that runs stays: another one chosen in the settings counts from the next start.
+        const FString Device = RenDev ? RenDev->GetClass()->GetPathName() : TEXT("ini:Engine.Engine.RenderDevice");
+        TryRenderDevice( *Device, INDEX_NONE, INDEX_NONE, 1 );
     }
     unguard;
 }
