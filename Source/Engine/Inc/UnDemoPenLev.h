@@ -26,7 +26,7 @@ class UDemoPlayPendingLevel : public UPendingLevel
 	// FNetworkNotify interface.
 	EAcceptConnection NotifyAcceptingConnection() { return ACCEPTC_Reject; }
 	void NotifyAcceptedConnection( class UNetConnection* Connection ) {}
-	UBOOL NotifyAcceptingChannel( class UChannel* Channel ) { return Channel->ChIndex==0 && Channel->ChType==CHTYPE_Control; }	// The others need the level.
+	UBOOL NotifyAcceptingChannel( class UChannel* Channel ) { return Channel->ChIndex==0 && Channel->ChType==CHTYPE_Control; }
 	ULevel* NotifyGetLevel();
 	void NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text );
 	UBOOL NotifySendingFile( UNetConnection* Connection, FGuid GUID ) {return 0;}

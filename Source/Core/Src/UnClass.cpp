@@ -1516,8 +1516,7 @@ EExprToken UStruct::SerializeExpr( INT& iCode, FArchive& Ar )
 			XFER(_WORD); // Code offset.
 			if( Ar.IsLoading() && (Script(ExprCode)==EX_Context || Script(ExprCode)==EX_ClassContext) )
 			{
-				// The compiler lets a None object skip the iterator's call alone, and the end offset behind it would run
-				// as code. There is nothing to iterate over, so it leaves the loop.
+				// On a None object there is nothing to iterate over: it leaves the loop.
 				_WORD Skip, EndCode;
 				appMemcpy( &Skip, &Script(GContextSkipCode), sizeof(Skip) );
 				appMemcpy( &EndCode, &Script(CallEnd), sizeof(EndCode) );
