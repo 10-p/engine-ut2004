@@ -455,43 +455,24 @@ void UPlayInfo::execAddSetting( FFrame& Stack, RESULT_DECL )
 	if ( PID.Description == TEXT("") )
 		debugf(NAME_MenuText, TEXT("No description configured for property '%s'"), *PropertyName);
 
-	TCHAR* TempStr = NULL;
-
-	// Allocate a much larger buffer for arrays, strings, and structs
 	if ( Prop->ArrayDim == 1 )
 	{
 		PID.ArrayDim = INDEX_NONE;
-        if ( Prop->IsA(UStrProperty::StaticClass()) )
-			TempStr = new TCHAR [1024];
-
-		else if ( Prop->IsA(UArrayProperty::StaticClass()) )
-		{
+		if ( Prop->IsA(UArrayProperty::StaticClass()) )
 			PID.ArrayDim = 0;
-			TempStr = new TCHAR [4096];
-		}
 
 		else if ( Prop->IsA(UStructProperty::StaticClass()) )
-		{
 			PID.bStruct = 1;
-			TempStr = new TCHAR [4096];
-		}
-
-		else TempStr = new TCHAR [128];
 	}
 	else
-	{
 		PID.ArrayDim = Prop->ArrayDim;
-		TempStr = new TCHAR [4096];
-	}
 
-
-	if ( !TempStr )
-	{
-		PLAYINFOERROR(AddSetting,Prop->GetFullName(),TEXT("Property value too large for internal buffer!"));
-		debugf(NAME_Warning, TEXT("Memory allocation failure while adding property '%s' to PlayInfo!  Property couldn't be added!"), *PropertyName);
-		return;
-	}
-
+	// Room for the longest element.
+	INT TempRoom = 0;
+	for ( INT i = 0; i < Prop->ArrayDim; i++ )
+		TempRoom = Max( TempRoom, appPropertyTextRoom(Prop, &Class->Defaults(Prop->Offset + i * Prop->ElementSize)) );
+	TArray<TCHAR> Temp( TempRoom );
+	TCHAR* TempStr = &Temp(0);
 	*TempStr = 0;
 	if ( Prop->ArrayDim == 1 )
 	{
@@ -513,9 +494,6 @@ void UPlayInfo::execAddSetting( FFrame& Stack, RESULT_DECL )
 
 		PID.Value += TEXT(")");
 	}
-
-	delete TempStr;
-	TempStr = NULL;
 
 	PID.ThisProp = Prop;
 	PID.ClassFrom = Class;

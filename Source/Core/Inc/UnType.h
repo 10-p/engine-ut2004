@@ -709,6 +709,9 @@ inline UBOOL UStruct::StructCompare( const void* A, const void* B )
 	return 1;
 }
 
+// Room for a property's value as text, its end included.
+CORE_API INT appPropertyTextRoom( UProperty* Property, BYTE* Value );
+
 /*-----------------------------------------------------------------------------
 	C++ property macros.
 -----------------------------------------------------------------------------*/
