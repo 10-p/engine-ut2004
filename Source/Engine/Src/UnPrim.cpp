@@ -184,9 +184,6 @@ UBOOL UPrimitive::LineCheck
 	if( Start.Z<BotZ && End.Z<BotZ )
 		return 1;
 
-	// A line that starts level with the top or the bottom meets that one; any other sets its own normal below.
-	Result.Normal = FVector( 0, 0, Start.Z>=TopZ ? 1 : -1 );
-
 	// Clip to top of cylinder.
 	FLOAT T0=0.f, T1=1.f;
 	if( Start.Z>TopZ && End.Z<TopZ )
