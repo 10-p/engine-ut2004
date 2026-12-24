@@ -470,7 +470,6 @@ printf("INTEL_ORDER32() test %s.\n", x == 0x1000000 ? "succeeded" : "failed");
 			{
 				ShowBanner( Warn );
 				Warn.Logf( TEXT("Commandlet %s not found"), *Token );
-				ErrorLevel = 1;
 			}
 		}
 		appPreExit();
