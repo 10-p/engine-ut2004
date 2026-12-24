@@ -916,7 +916,7 @@ UBOOL USDL2Viewport::TryRenderDevice( const TCHAR* ClassName, INT NewX, INT NewY
         {
             RenDev = GetOuterUSDL2Client()->Engine->GRenDev;
         }
-        else
+        else if( !RenDev || RenDev->GetClass() != RenderClass )
         {
             RenDev = ConstructObject<URenderDevice>( RenderClass, this );
             RenDev->Init();
@@ -931,7 +931,7 @@ UBOOL USDL2Viewport::TryRenderDevice( const TCHAR* ClassName, INT NewX, INT NewY
                     DM_Low
                     );
         }
-        else if( !RenDev || RenDev->GetClass() != RenderClass )
+        else
         {
             debugf( NAME_Log, LocalizeError(TEXT("Failed3D"),TEXT("SDL2Drv")) );
             if( RenDev != GetOuterUSDL2Client()->Engine->GRenDev )
