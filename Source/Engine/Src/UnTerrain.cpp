@@ -3831,7 +3831,9 @@ void ATerrainInfo::UpdateDecorations( INT SectorIndex )
 				for (INT i=0; i<DecoLayer.MaxPerQuad; i++)
 				{						
 					FLOAT temp = GetLayerAlpha(GlobalX,GlobalY,0,DensityMap) / 255.f;			
-					if (appSRand() < (temp * DecoLayer.DensityMultiplier.GetSRand()))
+					// The multiplier's number is drawn first, as in the retail game: the compiler may evaluate in any order.
+					const FLOAT Density = DecoLayer.DensityMultiplier.GetSRand();
+					if (appSRand() < (temp * Density))
 					{
 						INT TempIndex = DecoLayerData(LayerIndex).Sectors(SectorIndex).DecoInfo.AddZeroed(1);
 						FDecoInfo& DecoInfo = DecoLayerData(LayerIndex).Sectors(SectorIndex).DecoInfo( TempIndex );
@@ -4153,7 +4155,12 @@ void ATerrainInfo::execPokeTerrain( FFrame& Stack, RESULT_DECL )
 
 	for( INT y=Y1;y<=Y2;y++ )
 		for( INT x=X1;x<=X2;x++ )
-            G16Heightmap(x,y) = Clamp<INT>( appRound(MaxDepth*appSqrt( Radius*Radius - ((Center.X-x)*(Center.X-x)+(Center.Y-y)*(Center.Y-y)) ) / Radius) + (INT)G16Heightmap(x,y), 0, 65535 );
+		{
+			// Outside the circle there is no root, and the height stays, as in the retail game.
+			const FLOAT Under = Radius*Radius - ((Center.X-x)*(Center.X-x)+(Center.Y-y)*(Center.Y-y));
+			if( Under >= 0.f && Radius > 0.f )
+				G16Heightmap(x,y) = Clamp<INT>( appRound(MaxDepth*appSqrt( Under ) / Radius) + (INT)G16Heightmap(x,y), 0, 65535 );
+		}
 
 	UpdateVertices( 0, X1, Y1, X2+1, Y2+1 );
 	UpdateTriangles( X1, Y1, X2, Y2, 0, 0 );
