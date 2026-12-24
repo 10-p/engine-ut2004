@@ -796,7 +796,7 @@ void UActorChannel::SetChannelActor( AActor* InActor )
 			}
 			else
 			{
-						Connection->State = USOCK_Closed;
+				Connection->State = USOCK_Closed;
 				break;
 			}
 		}
