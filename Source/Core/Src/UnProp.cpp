@@ -1459,17 +1459,7 @@ const TCHAR* UNameProperty::ImportText( const TCHAR* Buffer, BYTE* Data, INT Por
 	guard(UNameProperty::ImportText);
 	TCHAR Temp[1024];
 
-#if ((defined __x86_64__) && (defined __GNUC__))
-    // !!! FIXME: I think this is a code generation bug on gcc for x86-64
-    // !!! FIXME:  Linux, but it piddles over memory in ReadToken unless I
-    // !!! FIXME:  move to a temporary buffer first. Odd.  --ryan.
-    TCHAR x[1024];
-    appStrcpy(x, Buffer);
-	Buffer = ReadToken( x/*Buffer*/, Temp, ARRAY_COUNT(Temp) );
-#else
 	Buffer = ReadToken( Buffer, Temp, ARRAY_COUNT(Temp) );
-#endif
-
 	if( !Buffer )
 		return NULL;
 	*(FName*)Data = FName(Temp);
