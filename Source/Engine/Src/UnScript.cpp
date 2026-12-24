@@ -2943,7 +2943,7 @@ void AActor::ProcessState( FLOAT DeltaSeconds )
 
 		// If a latent action is in progress, update it.
 		if( GetStateFrame()->LatentAction )
-			(this->*GNatives[GetStateFrame()->LatentAction])( *GetStateFrame(), (BYTE*)&DeltaSeconds, FResultType() );
+			(this->*GNatives[GetStateFrame()->LatentAction])( *GetStateFrame(), (BYTE*)&DeltaSeconds );
 
 		// Execute code.
 		INT NumStates=0;

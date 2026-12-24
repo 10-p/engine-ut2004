@@ -773,7 +773,7 @@ public:
 	void ClearConfig( UClass* Class=NULL, const TCHAR* PropName=NULL );
 	void LoadLocalized(); // gam
 	void InitClassDefaultObject( UClass* InClass, UBOOL SetOuter = 0 );
-	void ProcessInternal( FFrame& TheStack, RESULT_DECL );
+	void ProcessInternal( FFrame& TheStack, void*const Result );
 	void ParseParms( const TCHAR* Parms );
 	virtual void NetDirty(UProperty* property) {}
 	virtual void ExecutingBadStateCode(FFrame& Stack);
