@@ -372,7 +372,7 @@ void UHTTPDownload::Tick(void)
 		}
 		break;
 	case HTTP_ReceivingData:
-		while( ReceivedData.Num() || FetchData() )
+		while( HTTPState==HTTP_ReceivingData && !*Error && (ReceivedData.Num() || FetchData()) )
 		{
 			if( ReceivedData.Num() > 0 )
 			{

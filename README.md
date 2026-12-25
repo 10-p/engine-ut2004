@@ -18,14 +18,14 @@ Requires assets from a retail UT2004 install. Every preset, option and driver: [
 * Proxy net driver (`ProxyNetDrv`): a browser client joins a native server through a WebSocket-to-UDP game proxy.
 * OpenAL Soft audio on every target, including the web (AudioWorklet) and optional HRTF.
 * Karma physics from the recovered, portable sources ([10-p/metoolkit-karma-decomp](https://github.com/10-p/metoolkit-karma-decomp)) on every target.
-* 64-bit and ARM support: x86-64, arm64 and armv7 builds.
+* 64-bit and ARM support: x86-64, arm64 and armv7 builds, the server's web admin included.
 * Windows build: MinGW-w64 cross builds, 32-bit (with Pixomatic) and 64-bit.
 * UCC on every desktop build: `ucc-bin` (Linux) and `ucc.exe` (Windows), 32- and 64-bit, beside the game: the dedicated server and the commandlets.
 * Android build: a Gradle/NDK project for Android 7.0 and later, with touch controls (hidden while a real pad is used, back on a touch), gyro aiming (a launcher switch, off by default, with horizontal and vertical sensitivities; slowed by the zoom as the mouse is) and a suspended game in the background (no tick, the OpenAL device paused); the game folder is copied into the app's storage from a folder chosen with Android's folder picker, or read in place.
 * GCC/Clang portability: builds with current GCC, Clang (Emscripten, NDK) and MinGW.
 * Save games: the stock `SAVEGAME`/`LOADGAME`, saved in the game folder's `Save` directory (on the web, persisted by the host).
 * Languages: the stock `[Engine.Engine] Language` key, also settable from the command line with `-ini:`.
-* Network input: packets, control texts, downloaded packages and server-browser replies are checked before use, and bad data drops the packet or its connection. On a server's level, and once a package that a server sent is loaded until the game ends, scripts cannot start programs (`RELAUNCH`, addresses other than http and https) or run commandlets, choose the folder of a file they write, move a cached package or change the System's settings, and a server's level is not saved. The console's `set` changes none of these settings in any run: they are set in the ini file. A key or an alias does not run `RELAUNCH`. New connections from one address are limited by `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` (5; below 0 no limit).
+* Network: `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute` limits the new connections from one address (5; below 0 no limit); status queries are answered 8 at once and then one a second for an address, 100 a second for the server. On a server's level, scripts cannot start programs (`RELAUNCH`, addresses other than http and https) or run commandlets, choose the folder of a file they write, or change the System's settings: those are set in the ini file. A key or an alias does not run `RELAUNCH`.
 
 The full list, with the medium and small changes, is in the frontend's change inventory
 (`<repo>/../unreal-frontend-arch-private/docs/14-change-inventory.md`).

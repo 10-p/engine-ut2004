@@ -1365,6 +1365,11 @@ void AActor::PostNetReceive()
 {
 	guard(AActor::PostNetReceive);
 
+	if
+	(	Physics!=SavedPhysics && Physics!=PHYS_Karma
+	&&	(Physics>=PHYS_MAX || IsA(AKVehicle::StaticClass()) || (Physics!=PHYS_None && IsA(ASVehicle::StaticClass()))) )
+		Physics = SavedPhysics;
+
 	Exchange ( Location,        SavedLocation  );
 	Exchange ( Rotation,        SavedRotation  );
 	Exchange ( RelativeLocation,        SavedRelativeLocation  );

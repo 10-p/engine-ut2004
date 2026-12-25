@@ -535,13 +535,17 @@ void FPixoRenderInterface::SetTexture( int Stage, FPixoTexture* Texture )
 			TexFormat = PIXO_TEX_FORMAT_ARGB8888;
 		}
 
-		PixoBeginTextureSpecification(Stage, TexFormat,
-			Texture->CachedWidth, Texture->CachedHeight, Texture->MaxMipLevel);
+		// A render target has no mips of its own: what was drawn into its frame buffer is its only image.
+		INT NumImages = Texture->FrameBuffer ? 1 : Texture->MaxMipLevel;
 
-		for(INT MipLevel = 0; MipLevel < Texture->MaxMipLevel; MipLevel++)
+		PixoBeginTextureSpecification(Stage, TexFormat,
+			Texture->CachedWidth, Texture->CachedHeight, NumImages);
+
+		for(INT MipLevel = 0; MipLevel < NumImages; MipLevel++)
 		{
-			check(Texture->Texels[MipLevel]);
-			PixoSetMipImage(Stage, MipLevel, Texture->Texels[MipLevel]);
+			void* Image = Texture->FrameBuffer ? Texture->FrameBuffer : Texture->Texels[MipLevel];
+			check(Image);
+			PixoSetMipImage(Stage, MipLevel, Image);
 		}
 
 		PixoEndTextureSpecification(Stage);

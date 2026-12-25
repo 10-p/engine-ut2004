@@ -353,6 +353,11 @@ void UGL4ESRenderDevice::Exit(UViewport* Viewport)
 
 	check(NumDevices>0);
 
+	// Closing the window already deleted the context and everything in it. gl4es looks its ES functions up in the
+	// current context, so none of them may be called without one.
+	if( ValidContext && !SDL_GL_GetCurrentContext() )
+		ValidContext = 0;
+
 	// Shut down RC.
 	Flush( Viewport );
 

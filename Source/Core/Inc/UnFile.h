@@ -156,6 +156,8 @@ CORE_API void* appGetDllExport( void* DllHandle, const TCHAR* ExportName );
 CORE_API void appLaunchURL( const TCHAR* URL, const TCHAR* Parms=NULL, FString* Error=NULL );
 CORE_API UBOOL appIsWebURL( const TCHAR* URL );
 CORE_API UBOOL appServerScripts();
+CORE_API UBOOL appServerObjects();
+CORE_API UBOOL appIsRelaunchLine( const TCHAR* Cmd );
 // Above 0 while the commands of a key or an alias run; for as long as one of these is in scope.
 CORE_API extern INT GKeyCommands;
 struct FKeyCommands
@@ -236,8 +238,8 @@ CORE_API FString appClipboardPaste();
 
 #else
   #define guard(func)			{static const TCHAR __FUNC_NAME__[]=TEXT(#func); try{
-  #define unguard				}catch(TCHAR*Err){throw Err;}catch(...){appUnwindf(TEXT("%s"),__FUNC_NAME__); throw;}}
-  #define unguardf(msg)			}catch(TCHAR*Err){throw Err;}catch(...){appUnwindf(TEXT("%s"),__FUNC_NAME__); appUnwindf msg; throw;}}
+  #define unguard				}catch(const TCHAR*){throw;}catch(...){appUnwindf(TEXT("%s"),__FUNC_NAME__); throw;}}
+  #define unguardf(msg)			}catch(const TCHAR*){throw;}catch(...){appUnwindf(TEXT("%s"),__FUNC_NAME__); appUnwindf msg; throw;}}
 #endif
 
 

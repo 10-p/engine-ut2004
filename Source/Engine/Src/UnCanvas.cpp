@@ -367,6 +367,11 @@ void UCanvas::WrapStringToArray( const TCHAR *Text, TArray<FString> *OutArray, f
 
 	if (pFont == NULL)
 		pFont = this->Font;
+	if (pFont == NULL)
+	{
+		new(*OutArray) FString(Text);
+		return;
+	}
 
 	TCHAR CurrColour[5] = { 0, 0, 0, 0, 0 }; // default to black
 	UBOOL UseColour = 0;
@@ -1430,8 +1435,6 @@ void UCanvas::execWrapText( FFrame& Stack, RESULT_DECL )
     P_GET_FLOAT(FontScaleX);
 	P_FINISH;
 
-	FontScaleX *= F->ScaleFactor;
-
     FString& Text = *pText;
     FString& Line = *pLine;
 
@@ -1442,6 +1445,7 @@ void UCanvas::execWrapText( FFrame& Stack, RESULT_DECL )
         Text.Empty();
         return;
     }
+	FontScaleX *= F->ScaleFactor;
     
     int Index = 0;
     int LastWordIndex = 0;

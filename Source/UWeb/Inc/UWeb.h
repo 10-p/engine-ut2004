@@ -21,6 +21,9 @@ Revision history:
 	Public includes.
 -----------------------------------------------------------------------------*/
 
+// A map as the script lays it out: no padding after HashCount at 64-bit.
+template<class TBase> struct TScriptMap : public TBase {};
+
 struct UWebResponse_eventSendText_Parms
 {
     FString Text;
@@ -39,7 +42,7 @@ private:
 	bool ValidWebFile(const FString &Filename);
 	FString GetIncludePath();
 public:
-	TMap<FString, FString>	ReplacementMap;
+	TScriptMap< TMap<FString, FString> >	ReplacementMap;
 	FStringNoInit			IncludePath;
 	FStringNoInit			CharSet;
     class AWebConnection*	Connection;
@@ -93,7 +96,7 @@ public:
     INT				ContentLength;
     FStringNoInit	ContentType;
     BYTE			RequestType;
-    TMultiMap<FString, FString>	VariableMap GCC_PACK(4);
+    TScriptMap< TMultiMap<FString, FString> >	VariableMap GCC_PACK(4);
     DECLARE_FUNCTION(execGetVariableNumber);
     DECLARE_FUNCTION(execGetVariableCount);
     DECLARE_FUNCTION(execGetVariable);

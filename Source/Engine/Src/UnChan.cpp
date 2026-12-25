@@ -381,6 +381,8 @@ void UChannel::ReceivedRawBunch( FInBunch& Bunch )
 			InRec = InRec->Next;
 			NumInRec--;
 			UBOOL Deleted = ReceivedSequencedBunch( *Release );
+			if( Release->IsCriticalError() )
+				Bunch.SetInError();
 			delete Release;
 			if( Deleted )
 				return;
@@ -794,7 +796,6 @@ void UActorChannel::SetChannelActor( AActor* InActor )
 			}
 			else
 			{
-				// More is waiting than the buffer holds: the two sides cannot be brought back in step.
 				Connection->State = USOCK_Closed;
 				break;
 			}
@@ -1317,7 +1318,13 @@ void UActorChannel::ReplicateActor()
 		:	It->GetFName()==NAME_RemoteRole
 		?	ClassCache->GetFromField(Connection->Driver->RoleProperty)
 		:	ClassCache->GetFromField(It);
-		checkSlow(FieldCache);
+		if( !FieldCache )
+		{
+			// A property of this side only.
+			if( Recent.Num() )
+				It->CopySingleValue( &Recent(Offset), (BYTE*)Actor + Offset );
+			continue;
+		}
 
 		// Send property name and optional array index.
 		FBitWriterMark Mark( Bunch );
@@ -1616,6 +1623,8 @@ void UVoiceChannel::SendVoicePacket( FVoiceInfo* VoiceInfo )
 
 	// Delivery is not guaranteed because NewBunch may fail.
 	FOutBunch Bunch( this, 0 );
+	if( Bunch.IsError() )
+		return;
 	Bunch.bReliable = 0;
 
 	BYTE PacketType = VoiceInfo->VoiceIndex;
@@ -1637,8 +1646,12 @@ void UVoiceChannel::SendStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketType 
 
 	check( PacketType >= VOICE_MAX_CHATTERS ); //!!VOIP TODO
 
-	// Delivery is not guaranteed because NewBunch may fail.
 	FOutBunch Bunch( this, 0 );
+	if( Bunch.IsError() )
+	{
+		Connection->State = USOCK_Closed;
+		return;
+	}
 	Bunch.bReliable = 1;
 
 	BYTE BytePacketType = PacketType;

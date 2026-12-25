@@ -85,7 +85,8 @@ Every Linux and Windows preset also builds the command-line tool, headless (no r
 `build-<preset>/Source/UCC/ucc-bin` on Linux, `ucc.exe` on Windows. It runs the dedicated server
 (`./ucc-bin server "DM-Rankin?game=XGame.xDeathMatch" -port=7777`) and the commandlets but `make` and the editor
 ones (no Editor target is built); it reads `UT2004.ini` and writes `ucc.log`. SIGTERM (Linux) or the console's
-Ctrl-C (Windows) asks a server to exit cleanly.
+Ctrl-C (Windows) asks a server to exit cleanly; Ctrl-C before its main loop, or in another commandlet, ends the program
+at once. `./ucc-bin help` lists the commandlets.
 
 The Linux binaries carry the RUNPATH `.` and nothing else (CMake's build RPATH is off): they find `libopenal.so` and
 anything else shipped beside them from their `System/` folder.
@@ -258,9 +259,9 @@ the first two replacements off.
   game exits and its running executable starts again with the arguments (Linux and Windows; Android and the web only
   exit). With `-server` (Host Game's Dedicated button: `<url> -server`) the UCC takes over instead: `./ucc-bin server
   <url>` on Linux (in an `xterm` when one is installed), `ucc.exe server <url>` on Windows; on the web it is a fatal
-  error, `Failed to launch process. Relaunch: <arguments>`. On a server's level the command is refused and
-  logged, and after it too once a package that the server sent was loaded, until the game is closed.
-  A key's binding or an alias never runs it.
+  error, `Failed to launch process. Relaunch: <arguments>`. On a server's level, and while one of its scripts is left,
+  the command is refused and logged. Its line can name the settings files in use, a log and an installed mod, and no
+  other file, command or setting. A key's binding or an alias never runs it.
 - Fullscreen: Alt+Enter and `TOGGLEFULLSCREEN` switch between the window and fullscreen, and `[SDL2Drv.SDL2Client]
   StartupFullscreen` starts in fullscreen. Alt+Enter switches once per press (held, its key repeat switches nothing),
   and its Enter never reaches the menus, the console or the game, also when Alt is let go first. On the native desktop, with `BorderlessFullscreen` (True) fullscreen is

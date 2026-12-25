@@ -104,6 +104,9 @@ FGL4ESTexture::FGL4ESTexture(UGL4ESRenderDevice* InRenDev,QWORD InCacheId)
 //
 FGL4ESTexture::~FGL4ESTexture()
 {
+	// The window may be closed already, and the context with everything in it gone.
+	if( !RenDev->ValidContext )
+		return;
 	if( RenderTargetSurface )
 	{
 		check(RenDev->SUPPORTS_GL_EXT_framebuffer_object);
@@ -938,7 +941,7 @@ FGL4ESVertexStreamARB_VBO::~FGL4ESVertexStreamARB_VBO()
 {
 	guard(FGL4ESVertexStreamARB_VBO::~FGL4ESVertexStreamARB_VBO);
 	
-	if( Initialized )
+	if( Initialized && RenDev->ValidContext )
 		RenDev->glDeleteBuffersARB( 1, &Buffer );
 	Initialized = 0;
 	
@@ -1104,7 +1107,7 @@ FGL4ESVertexStreamATI_VAO::~FGL4ESVertexStreamATI_VAO()
 {
 	guard(FGL4ESVertexStreamATI_VAO::~FGL4ESVertexStreamATI_VAO);
 	
-	if( Initialized )
+	if( Initialized && RenDev->ValidContext )
 		RenDev->glFreeObjectBufferATI( Buffer );
 	Initialized = 0;
 	
@@ -1292,8 +1295,11 @@ FGL4ESVertexStreamAPPLE_VAO::~FGL4ESVertexStreamAPPLE_VAO()
 	
 	if( Initialized )
 	{
-		RenDev->glBindVertexArrayAPPLE( 0 );	
-		RenDev->glDeleteVertexArraysAPPLE( 1, &Buffer );
+		if( RenDev->ValidContext )
+		{
+			RenDev->glBindVertexArrayAPPLE( 0 );	
+			RenDev->glDeleteVertexArraysAPPLE( 1, &Buffer );
+		}
 		delete [] VertexData;
 	}
 	Initialized = 0;
@@ -1521,7 +1527,7 @@ FGL4ESIndexBufferATI::~FGL4ESIndexBufferATI()
 {
 	guard(FGL4ESIndexBufferATI::~FGL4ESIndexBufferATI);
 	
-	if( Initialized )
+	if( Initialized && RenDev->ValidContext )
 		RenDev->glFreeObjectBufferATI( Buffer );
 	Initialized = 0;
 	
@@ -1659,7 +1665,7 @@ FGL4ESIndexBufferARB_VBO::~FGL4ESIndexBufferARB_VBO()
 {
 	guard(FGL4ESIndexBufferARB_VBO::~FGL4ESIndexBufferARB_VBO);
 	
-	if( Initialized )
+	if( Initialized && RenDev->ValidContext )
 		RenDev->glDeleteBuffersARB( 1, &Buffer );
 	Initialized = 0;
 	
@@ -1898,7 +1904,7 @@ FGL4ESPixelShader::~FGL4ESPixelShader()
 	}
 
 	// Delete the Pixel shader.
-	if( Handle )
+	if( Handle && RenDev->ValidContext )
     {
         RenDev->glBindProgramARB(GL_FRAGMENT_PROGRAM_ARB, 0);
         RenDev->glDeleteProgramsARB(1, &Handle);

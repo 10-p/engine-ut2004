@@ -342,12 +342,14 @@ public:
 	}
 	void Flush()
 	{
-		if( BufferCount && write( File, Buffer, BufferCount )!=BufferCount )
+		// Error can throw: the destructor must not find the same bytes again.
+		const INT Count = BufferCount;
+		BufferCount = 0;
+		if( Count && write( File, Buffer, Count )!=Count )
 		{
 			ArIsError = 1;
 			if( Error ) Error->Logf( LocalizeError("WriteFailed",TEXT("Core")) );
 		}
-		BufferCount=0;
 	}
 protected:
 	int				File;
@@ -381,6 +383,10 @@ public:
         char ansipath[PATH_MAX];
         TCHAR tmp[PATH_MAX];
 		FILE* File = NULL;
+
+        if ( (FakeFilename == NULL) ||
+             (appStrlen(FakeFilename) + appStrlen(BaseDir) >= PATH_MAX) )
+            return NULL;
 
 		if ( BaseDir[0] )   // Use home dir?
         {
@@ -637,9 +643,13 @@ public:
 		guard(FFileManagerUnix::FindFiles);
 		TArray<FString> Result;
 
+        if ( (FakeFilename == NULL) ||
+             (appStrlen(FakeFilename) + appStrlen(BaseDir) >= PATH_MAX) )
+            return Result;
+
 		if ( BaseDir[0] )
         {
-    		TCHAR* tmp = appStaticString1024();
+    		TCHAR tmp[PATH_MAX];
     		appStrcpy( tmp, BaseDir );
 		    TCHAR* Filename = appStrcat( tmp, FakeFilename );
 			SearchDirectory( Result, Filename, Files, Directories );

@@ -120,14 +120,8 @@ INT FMatineeTools::GetSubActionIdx( UMatSubAction* InMatSubAction )
 
 INT FMatineeTools::GetPathStyle( UMatAction* InMA )
 {
-	INT PathStyle;
-
-	if( Cast<UActionPause>(InMA) )
-		PathStyle = PATHSTYLE_Linear;
-	else
-		PathStyle = Cast<UActionMoveCamera>(InMA)->PathStyle;
-
-	return PathStyle;
+	UActionMoveCamera* Move = Cast<UActionMoveCamera>(InMA);
+	return Move ? Move->PathStyle : PATHSTYLE_Linear;
 }
 
 // Takes an interpolation point and fills in the location array for the path
@@ -204,9 +198,10 @@ UMatAction* FMatineeTools::GetNextMovementAction( ASceneManager* InSM, UMatActio
 
 	if( !InSM ) return NULL;
 
+	// Past the pauses, at most once around.
 	UMatAction* Next = GetNextAction( InSM, InAction );
-	while( !Cast<UActionMoveCamera>(Next) )
-		Next = GetNextAction( InSM, InAction );
+	for( INT i=0; i<InSM->Actions.Num() && !Cast<UActionMoveCamera>(Next); i++ )
+		Next = GetNextAction( InSM, Next );
 
 	return Next;
 

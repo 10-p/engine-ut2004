@@ -26,7 +26,7 @@ INT UCompressCommandlet::Main( const TCHAR* Parms )
             continue;
 
 		FString Dir;
-		INT i = Wildcard.InStr( PATH_SEPARATOR, 1 );
+		INT i = Max( Wildcard.InStr( TEXT("/"), 1 ), Wildcard.InStr( TEXT("\\"), 1 ) );
 		if( i != -1 )
 			Dir = Wildcard.Left( i+1 );
 		TArray<FString> Files = GFileManager->FindFiles( *Wildcard, 1, 0 );

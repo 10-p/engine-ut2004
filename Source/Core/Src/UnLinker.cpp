@@ -456,8 +456,8 @@ ULinkerLoad::ULinkerLoad( UObject* InParent, const TCHAR* InFilename, DWORD InLo
 
 			// Here's a byte-safe version that assumes we're sending four bytes. Remove this when
 			//  fixing the above version.  --ryan.
-            appMD5Update16(&PMD5Context, (_WORD) NameEntry.Name[0]);
-            appMD5Update16(&PMD5Context, (_WORD) NameEntry.Name[1]);
+            appMD5Update16(&PMD5Context, (TCHARU) NameEntry.Name[0]);
+            appMD5Update16(&PMD5Context, (TCHARU) NameEntry.Name[1]);
 		}
 	}
 	unguard;
@@ -742,7 +742,7 @@ void ULinkerLoad::VerifyImport( INT i )
 				else
 				{
 					if( GIsEditor && !GIsUCC )
-						EdLoadErrorf( FEdLoadError::TYPE_RESOURCE, *GetImportFullName(i) );
+						EdLoadErrorf( FEdLoadError::TYPE_RESOURCE, TEXT("%s"), *GetImportFullName(i) );
 					debugf( NAME_Warning, TEXT("Missing %s %s"), FindClass->GetName(), *GetImportFullName(i) );
 					SafeReplace = 1;
 				}
@@ -910,8 +910,12 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		// Get the object's class.
 		UClass* LoadClass = (UClass*)IndexToObject( Export.ClassIndex );
 		if( !LoadClass )
+		{
+			// Only a class has none in the file.
+			if( Export.ClassIndex!=0 )
+				return NULL;
 			LoadClass = UClass::StaticClass();
-		check(LoadClass);
+		}
 		check(LoadClass->GetClass()==UClass::StaticClass());
 		if( (LoadClass->GetFName()==NAME_Camera) || (LoadClass->GetFName()==NAME_PlayerInput) )//oldver
 			return NULL;

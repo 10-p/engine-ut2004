@@ -11,6 +11,11 @@ Revision history:
 #include "Core.h"
 #define PACKETSIZE 512
 
+// The longest frame time, in seconds.
+static const FLOAT MaxDemoFrameTime = 100.f;
+// The longest wait for a frame, in seconds.
+static const DOUBLE MaxDemoFrameWait = 2.0;
+
 /*-----------------------------------------------------------------------------
 	UDemoRecConnection.
 -----------------------------------------------------------------------------*/
@@ -125,9 +130,12 @@ UBOOL UDemoRecDriver::InitConnect( FNetworkNotify* InNotify, FURL& ConnectURL, F
 
 	// Skip the new Demo Info Header
 
-	FileAr->Seek(17);
-	INT HeaderCheck;
-	*FileAr << HeaderCheck;
+	INT HeaderCheck = 0;
+	if( FileAr->TotalSize() >= 17+(INT)sizeof(HeaderCheck) )
+	{
+		FileAr->Seek(17);
+		*FileAr << HeaderCheck;
+	}
 
 	if (HeaderCheck != 1038)
 	{
@@ -156,7 +164,7 @@ UBOOL UDemoRecDriver::InitConnect( FNetworkNotify* InNotify, FURL& ConnectURL, F
 
 	*FileAr << PkgCount;
 
-	for (INT i=0;i<PkgCount;i++)
+	for (INT i=0;i<PkgCount && !FileAr->IsError();i++)
 	{
 		*FileAr << FileName;
 		*FileAr << GUID;
@@ -408,14 +416,17 @@ UBOOL UDemoRecDriver::UpdateDemoTime( FLOAT* DeltaTime, FLOAT TimeDilation )
 
 				*FileAr << NewDeltaTime << NewFrameNum;
 				FileAr->Seek(FileAr->Tell() - sizeof(NewDeltaTime) - sizeof(NewFrameNum));
+				if( !(NewDeltaTime>=0.f && NewDeltaTime<=MaxDemoFrameTime) )
+					NewDeltaTime = 0.f;
 
 				// If the real delta time is too small, sleep for the appropriate amount.
 				if( !NoFrameCap )
 				{
-					if ( !GUseFixedTimeStep && (appSeconds() > LastFrameTime+(DOUBLE)NewDeltaTime/(1.1*TimeDilation)) )
+					const DOUBLE Wait = Min( (DOUBLE)NewDeltaTime/(1.1*Max(TimeDilation,0.01f)), MaxDemoFrameWait );
+					if ( !GUseFixedTimeStep && (appSeconds() > LastFrameTime+Wait) )
 						bNoRender = true;
 					else
-						while(appSeconds() < LastFrameTime+(DOUBLE)NewDeltaTime/(1.1*TimeDilation));
+						while(appSeconds() < LastFrameTime+Wait);
 				}
 				// Lie to the game about the amount of time which has passed.
 				*DeltaTime = NewDeltaTime;
@@ -477,7 +488,8 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				{
 					FString Result = FString::Printf(TEXT("Demo %s ended: %d frames in %lf seconds (%.3f fps)"), *DemoFilename, FrameNum-InitialFrameStart, Seconds, (FrameNum-InitialFrameStart)/Seconds );
 					debugf(TEXT("%s"),*Result);
-					ServerConnection->Actor->eventClientMessage( *Result, NAME_None );//!!localize!!
+					if( ServerConnection->Actor )
+						ServerConnection->Actor->eventClientMessage( *Result, NAME_None );//!!localize!!
 
 					// The distribution, not just the mean: the average above cannot distinguish a steady
 					// 30 fps from an alternating 120/15. One machine-greppable line, in frame-rate bands
@@ -534,10 +546,10 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 						//appRequestExit(0);
 					}
 				}
-				else
+				else if( ServerConnection->Actor )
 					ServerConnection->Actor->eventClientMessage( *FString::Printf(TEXT("Demo %s ended: %d frames in %f seconds"), *DemoFilename, FrameNum-InitialFrameStart, Seconds ), NAME_None );//!!localize!!
 
-				if( Loop )
+				if( Loop && Notify->NotifyGetLevel() )
 					GetLevel()->Exec( *(FString(TEXT("DEMOPLAY "))+(*LoopURL.String())), *GLog );
 				return;
 			}
@@ -556,6 +568,12 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 
 			if( PacketBytes )
 			{
+				if( FileAr->IsError() || PacketBytes>PACKETSIZE )
+				{
+					debugf( NAME_Warning, TEXT("Demo %s is damaged"), *DemoFilename );
+					goto AtEnd;
+				}
+
 				// Read data from file.
 				FileAr->Serialize( Data, PacketBytes );
 				if( FileAr->IsError() )

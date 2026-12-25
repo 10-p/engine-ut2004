@@ -2845,12 +2845,17 @@ void APawn::SetTwistLook( int twist, int look )
 	FRotator r(0,-twist + SmoothViewYaw - Rotation.Yaw,0);
     MeshInstance->SetBoneRotation(RootBone, r, 0, 1.0f);
 
+    // Only skeletal meshes have bones to turn.
+    USkeletalMeshInstance* SkelInstance = Cast<USkeletalMeshInstance>(MeshInstance);
+    if (!SkelInstance)
+        return;
+
     r.Yaw = -twist / 3;
     r.Pitch = 0;
     r.Roll = look / 4;
-    ((USkeletalMeshInstance*)MeshInstance)->SetBoneDirection(HeadBone, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
-    ((USkeletalMeshInstance*)MeshInstance)->SetBoneDirection(SpineBone1, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
-    ((USkeletalMeshInstance*)MeshInstance)->SetBoneDirection(SpineBone2, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
+    SkelInstance->SetBoneDirection(HeadBone, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
+    SkelInstance->SetBoneDirection(SpineBone1, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
+    SkelInstance->SetBoneDirection(SpineBone2, r, FVector(0.0f,0.0f,0.0f), 1.0f, 0);
 }
 
 void APawn::UpdateTwistLook( float DeltaTime )

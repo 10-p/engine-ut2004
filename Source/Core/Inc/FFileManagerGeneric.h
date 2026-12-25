@@ -211,9 +211,10 @@ public:
 		INT SlashCount=0, CreateCount=0;
 		for( TCHAR Full[256]=TEXT(""), *Ptr=Full; ; *Ptr++=*Path++ )
 		{
-			if( *Path==PATH_SEPARATOR[0] || *Path==0 )
+			// Paths use either slash on every platform. What precedes the first one is there already.
+			if( *Path=='/' || *Path=='\\' || *Path==0 )
 			{
-				if( SlashCount++>0 && !IsDrive(Full) )
+				if( (SlashCount++>0 || *Path==0) && *Full && !IsDrive(Full) )
 				{
 					*Ptr = 0;
 					if( !MakeDirectory( Full, 0 ) )

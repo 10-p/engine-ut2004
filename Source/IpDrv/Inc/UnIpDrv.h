@@ -210,7 +210,8 @@ inline int bindnextport( SOCKET s, struct sockaddr_in* addr, int portcount, int 
         // try 10 random ports...
         for (int i = 0; i < 10; i++)
         {
-            short p = ((short) (31742.0f * rand() / (RAND_MAX + 1.0))) + 1024;
+            // The C library's rand() is not seeded.
+            short p = (short)(appRand() % 31742) + 1024;
             addr->sin_port = htons(p);
             int rc = bindnextport(s, addr, portcount, portinc);
             if (rc != 0)

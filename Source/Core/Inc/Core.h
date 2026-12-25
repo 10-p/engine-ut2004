@@ -635,6 +635,7 @@ CORE_API extern FFileManager*			GFileManager;
 CORE_API extern USystem*				GSys;
 CORE_API extern UProperty*				GProperty;
 CORE_API extern BYTE*					GPropAddr;
+CORE_API extern void*					GNoneResult;
 CORE_API extern UObject*				GPropObject;
 CORE_API extern DWORD					GRuntimeUCFlags;
 CORE_API extern USubsystem*				GWindowManager;

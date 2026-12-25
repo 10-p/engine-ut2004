@@ -2053,7 +2053,7 @@ public:
 		return *this;
 	}
 
-	int Num()
+	int Num() const
 	{
 		guardSlow(TMap::Num);
 		return this->Pairs.Num();
@@ -2069,7 +2069,7 @@ public:
 		return *this;
 	}
 
-	int Num()
+	int Num() const
 	{
 		guardSlow(TMap::Num);
 		return this->Pairs.Num();
