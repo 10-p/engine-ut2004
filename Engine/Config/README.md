@@ -84,3 +84,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | 2 | Nothing it uses: the web `Default.ini` no longer has `[SDL2Drv.SDL2Client] WebGLVersion` (the page is always WebGL 2), so a web `UT2004.ini` of version 1 keeps a `WebGLVersion=1` that nothing reads; a native or Android `UT2004.ini` the client saved may hold it too. |
 | 3 | `[ufront.AutoFOV] UIFit=0` (the native, web and Android sets): the key; without it the engine draws the HUD and the menus over the whole window, as with 0. |
 | 4 | `[OpenGL4Drv.OpenGL4RenderDevice]` (every set): the section; without it OpenGL4Drv runs with its compiled defaults, which differ in `NumAASamples=4` on the desktop. |
+| 5 | `[ufront.Servers]` (every set): the section; without it both of its keys are off. |

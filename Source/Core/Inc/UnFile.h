@@ -155,6 +155,8 @@ CORE_API void appFreeDllHandle( void* DllHandle );
 CORE_API void* appGetDllExport( void* DllHandle, const TCHAR* ExportName );
 CORE_API void appLaunchURL( const TCHAR* URL, const TCHAR* Parms=NULL, FString* Error=NULL );
 CORE_API UBOOL appIsWebURL( const TCHAR* URL );
+CORE_API extern UBOOL GOriginalServerScripts, GOriginalServerSaves;	// [ufront.Servers]
+CORE_API UBOOL appIsServerSection( const TCHAR* Section );
 CORE_API UBOOL appServerScripts();
 CORE_API UBOOL appServerObjects();
 CORE_API UBOOL appIsRelaunchLine( const TCHAR* Cmd );

@@ -249,6 +249,7 @@ public:
 class FConfigCacheIni : public FConfigCache, public TMap<FString,FConfigFile>
 {
 public:
+	FConfigSection Nowhere;	// takes what is written to a section that is set in the file only
 	// Basic functions.
 	FString SystemIni, UserIni;
 	FConfigCacheIni()
@@ -361,6 +362,11 @@ public:
 	TMultiMap<FString,FString>* GetSectionPrivate( const TCHAR* Section, UBOOL Force, UBOOL Const, const TCHAR* Filename )
 	{
 		guard(FConfigCacheIni::GetSectionPrivate);
+		if( (Force || !Const) && appIsServerSection( Section ) )
+		{
+			Nowhere.Empty();
+			return &Nowhere;
+		}
 		FConfigFile* File = Find( Filename, Force );
 		if( !File )
 			return NULL;
@@ -375,6 +381,8 @@ public:
 	void SetString( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value, const TCHAR* Filename, UBOOL UniqueKey = 1 ) // gam
 	{
 		guard(FConfigCacheIni::SetString);
+		if( appIsServerSection( Section ) )
+			return;
 		FConfigFile* File = Find( Filename, 1 );
 		if( File->SessionOld.Num() || File->SessionNew.Num() )
 		{
@@ -412,6 +420,8 @@ public:
 	void EmptySection( const TCHAR* Section, const TCHAR* InFilename )
 	{
 		guard(FConfigCacheIni::EmptySection);
+		if( appIsServerSection( Section ) )
+			return;
 
 		// If filename not specified, use default.
 		TCHAR Filename[256];
@@ -485,6 +495,8 @@ public:
 	void SetSessionString( const TCHAR* Section, const TCHAR* Key, const TCHAR* Value, const TCHAR* Filename )
 	{
 		guard(FConfigCacheIni::SetSessionString);
+		if( appIsServerSection( Section ) )
+			return;
 		FConfigFile* File = Find( Filename, 1 );
 		const FString Id = FString(Section) + TEXT("]") + Key;
 		// The file's value: the one recorded by an earlier call, else the one there now.

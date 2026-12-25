@@ -3003,7 +3003,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 				while( *Str==' ' )
 					Str++;
 				// The folders are set in the settings file only.
-				if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+				if( !GOriginalServerScripts && appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s %s is set in the settings file only"), Class->GetName(), Property->GetName() );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
@@ -3068,7 +3068,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			return 1;
 	    }
 
-		if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+		if( !GOriginalServerScripts && appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
 		{
 			Ar.Logf( NAME_ExecWarning, TEXT("%s %s is set in the settings file only"), ObjectName, PropertyName );
 			return 1;
@@ -4304,7 +4304,8 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	check(InOuter);
 	check(Filename);
 	// (Base: the level of a saved game)
-	if( appServerScripts() && !GIsEditor && ((GIsNetClient && Base) || (InOuter->IsA(UPackage::StaticClass()) && (((UPackage*)InOuter)->PackageFlags & PKG_Unsecure))) )
+	const UBOOL bServers = InOuter->IsA(UPackage::StaticClass()) && (((UPackage*)InOuter)->PackageFlags & PKG_Unsecure);
+	if( !GIsEditor && (Base ? !GOriginalServerSaves && (GIsNetClient || (GIsClient && bServers)) : appServerScripts() && bServers) )
 	{
 		debugf( NAME_Warning, TEXT("Not saving %s: it is a server's"), InOuter->GetName() );
 		return 0;

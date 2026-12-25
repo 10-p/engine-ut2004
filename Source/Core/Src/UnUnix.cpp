@@ -1204,12 +1204,12 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
-		if( GKeyCommands>0 )
+		if( GKeyCommands>0 && !GOriginalServerScripts )
 		{
 			Ar.Logf( TEXT("RELAUNCH: refused, a key or an alias does not start the game again") );
 			return 1;
 		}
-		if( GIsNetClient || appServerObjects() )
+		if( appServerObjects() )
 		{
 			Ar.Logf( TEXT("RELAUNCH: refused, a server's scripts are loaded") );
 			return 1;
@@ -2179,7 +2179,7 @@ void appLaunchURL( const TCHAR* URL, const TCHAR* Parms, FString* Error )
 	guard(appLaunchURL);
 
 	// Web pages, and the game's own programs while no server's scripts are loaded.
-	if( !appIsWebURL(URL) && (appServerScripts() || appStrchr(URL,':')) )
+	if( !GOriginalServerScripts && !appIsWebURL(URL) && (appServerScripts() || appStrchr(URL,':')) )
 	{
 		debugf( NAME_Warning, TEXT("Not opening %s: not a web address"), URL );
 		if( Error )

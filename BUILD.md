@@ -261,7 +261,8 @@ the first two replacements off.
   <url>` on Linux (in an `xterm` when one is installed), `ucc.exe server <url>` on Windows; on the web it is a fatal
   error, `Failed to launch process. Relaunch: <arguments>`. On a server's level, and while one of its scripts is left,
   the command is refused and logged. Its line can name the settings files in use, a log and an installed mod, and no
-  other file, command or setting. A key's binding or an alias never runs it.
+  other file, command or setting. A key's binding or an alias never runs it. With `[ufront.Servers]
+  OriginalServerScripts=True` none of this applies.
 - Fullscreen: Alt+Enter and `TOGGLEFULLSCREEN` switch between the window and fullscreen, and `[SDL2Drv.SDL2Client]
   StartupFullscreen` starts in fullscreen. Alt+Enter switches once per press (held, its key repeat switches nothing),
   and its Enter never reaches the menus, the console or the game, also when Alt is let go first. On the native desktop, with `BorderlessFullscreen` (True) fullscreen is
