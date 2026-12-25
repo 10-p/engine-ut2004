@@ -4296,6 +4296,22 @@ public:
 };
 
 //
+// The loader of a package that a connection's package map uses, unless it reads the file Filename.
+//
+static ULinkerLoad* FindNetLoader( UObject* Package, const TCHAR* Filename )
+{
+	guard(FindNetLoader);
+	for( TObjectIterator<UPackageMap> It; It; ++It )
+		for( INT i=0; i<It->List.Num(); i++ )
+			if( It->List(i).Linker && It->List(i).Parent==Package )
+				for( TObjectIterator<ULinkerLoad> Loader; Loader; ++Loader )
+					if( *Loader==It->List(i).Linker && appStricmp( *Loader->Filename, Filename )!=0 )
+						return *Loader;
+	return NULL;
+	unguard;
+}
+
+//
 // Save one specific object into an Unrealfile.
 //
 UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags, const TCHAR* Filename, FOutputDevice* Error, ULinkerLoad* Conform )
@@ -4337,8 +4353,12 @@ UBOOL UObject::SavePackage( UObject* InOuter, UObject* Base, DWORD TopLevelFlags
 	GWarn->StatusUpdatef( 0, 0, LocalizeProgress(TEXT("Saving"),TEXT("Core")), Filename );
 	UBOOL Success = 0;
 
-	// If we have a loader for the package, unload it to prevent conflicts.
-	ResetLoaders( InOuter, 0, 1 );
+	// If we have a loader for the package, unload it to prevent conflicts. A saved game is another file: there a loader
+	// that a connection uses stays, and only reads what it has not read yet.
+	if( ULinkerLoad* Loader = Base ? FindNetLoader( InOuter, Filename ) : NULL )
+		Loader->DetachAllLazyLoaders( 1 );
+	else
+		ResetLoaders( InOuter, 0, 1 );
 
 	// Untag all objects and names.
 	guard(Untag);
