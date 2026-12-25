@@ -4307,9 +4307,9 @@ void ATerrainInfo::execPokeTerrain( FFrame& Stack, RESULT_DECL )
 	FLOAT MaxDepth = - 256 * WorldMaxDepth / TerrainScale.Z;
    
 	INT X1 = Max<INT>( appRound(Center.X-Radius), 0 );
-	INT X2 = Min<INT>( appRound(Center.X+Radius), HeightmapX );
+	INT X2 = Min<INT>( appRound(Center.X+Radius), HeightmapX-1 );
 	INT Y1 = Max<INT>( appRound(Center.Y-Radius), 0 );
-	INT Y2 = Min<INT>( appRound(Center.Y+Radius), HeightmapY );
+	INT Y2 = Min<INT>( appRound(Center.Y+Radius), HeightmapY-1 );
 
 	for( INT y=Y1;y<=Y2;y++ )
 		for( INT x=X1;x<=X2;x++ )
