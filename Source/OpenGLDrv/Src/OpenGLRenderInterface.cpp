@@ -368,6 +368,31 @@ static FLOAT UnrealAttenuation(FLOAT Distance,FLOAT Radius)
 }
 
 //
+//	D3DSpotExponent
+//	The GL spot exponent whose cone, cut off at the outer angle, gives as much light as Direct3D's spot with the same
+//	outer cone, that inner cone and falloff 1 (factor 1 inside the inner cone, falling linearly in the cosine to 0 at
+//	the outer one). Both are integrated over the cone's solid angle: GL's cosine power gives (1 - CosOuter^(e+1)) / (e+1).
+//
+static FLOAT D3DSpotExponent( FLOAT CosOuter, FLOAT CosInner )
+{
+	DOUBLE	Target	= (1.0 - CosInner) + (CosInner - CosOuter) * 0.5,
+			Low		= 0.0,
+			High	= 128.0;	// (GL's largest spot exponent)
+	if( Target <= 0.0 || CosOuter >= 1.0f )
+		return 0.0f;
+	for( INT Step=0; Step<40; Step++ )
+	{
+		DOUBLE	Exponent	= (Low + High) * 0.5,
+				Light		= (1.0 - appPow( CosOuter, Exponent + 1.0 )) / (Exponent + 1.0);
+		if( Light > Target )
+			Low = Exponent;
+		else
+			High = Exponent;
+	}
+	return (FLOAT)((Low + High) * 0.5);
+}
+
+//
 //	FOpenGLRenderInterface::SetLight
 //
 void FOpenGLRenderInterface::SetLight(INT LightIndex,FDynamicLight* Light,FLOAT Scale)
@@ -430,10 +455,25 @@ void FOpenGLRenderInterface::SetLight(INT LightIndex,FDynamicLight* Light,FLOAT 
 				if(Light->Actor && ( Light->Actor->LightEffect == LE_StaticSpot || Light->Actor->LightEffect == LE_Spotlight) ) // gam
 				{
 					CurrentState->Lights[LightIndex].UseDirection		= 1;
-					CurrentState->Lights[LightIndex].Direction			= -Light->Direction;
-			
-					CurrentState->Lights[LightIndex].SpotCutoff			= Light->Actor->LightCone / 256.0f * 90.f;
-					CurrentState->Lights[LightIndex].SpotExponent		= 2.f;
+					// D3DDrv's spot light: it shines along the light's direction, its outer cone is
+					// 1.15 acos((1 - LightCone/256)^2) wide, its inner cone a twentieth of that, with a linear falloff
+					// between them. GL has one cone and a cosine power: the cutoff is the outer half-angle and the power
+					// gives the cone the same total light (D3DSpotExponent).
+					CurrentState->Lights[LightIndex].Direction			= Light->Direction;
+					// (Both depend on LightCone alone: each of its 256 values is computed once, not for every lit mesh.)
+					static FLOAT	SpotCutoffs[256], SpotExponents[256];
+					static UBOOL	SpotKnown[256];
+					BYTE			Cone = Light->Actor->LightCone;
+					if( !SpotKnown[Cone] )
+					{
+						FLOAT	Phi		= appAcos( Square(1.0f - Cone / 256.0f) ) * 1.15f,
+								Theta	= Phi * 0.05f;
+						SpotCutoffs[Cone]	= Phi * 0.5f * 180.0f / PI;
+						SpotExponents[Cone]	= D3DSpotExponent( appCos(Phi * 0.5f), appCos(Theta * 0.5f) );
+						SpotKnown[Cone]		= 1;
+					}
+					CurrentState->Lights[LightIndex].SpotCutoff			= SpotCutoffs[Cone];
+					CurrentState->Lights[LightIndex].SpotExponent		= SpotExponents[Cone];
 				}
 				else
 				{
