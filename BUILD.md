@@ -442,7 +442,7 @@ and `ucc-bin`), `windows-x86` (`.zip`, from `build-windows`: `ut2004-pixo.exe`, 
 
 ## CI
 
-`.github/workflows/build.yml` runs on every push and pull request. It checks the generated inis
+`.github/workflows/build.yml` runs on every push and pull request, and on demand. It checks the generated inis
 (`tools/dev/sync-android-ini.py --check`) and `release/release.json`; builds `native`, `native64` and the physics
 reference `legacy-karma` (in an `ubuntu:24.04` container), `windows` and `windows64`, `wasm-perf` and the Android
 APK; asserts the physics each binary carries, the Windows imports, the web descriptor and that the APK packages all
