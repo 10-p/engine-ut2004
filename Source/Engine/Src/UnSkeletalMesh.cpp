@@ -1659,6 +1659,7 @@ void USkeletalMeshInstance::SetMesh(UMesh* InMesh)
 	CachedOrientations.Empty();
 	CachedPositions.Empty();	
 	SpaceBases.Empty();	
+	LastGTicks = 0;
 
 	Scalers.Empty();
 	Directors.Empty();
@@ -3835,6 +3836,13 @@ void USkeletalMeshInstance::GetFrame
 		CachedPositions.Empty();
 		CachedOrientations.Add(Mesh.RefSkeleton.Num());				
 		CachedPositions.Add(Mesh.RefSkeleton.Num());		
+		// A new cache holds the reference pose, which a root-only call reads. There is no earlier pose to tween from.
+		for( INT b=0; b<Mesh.RefSkeleton.Num(); b++ )
+		{
+			CachedOrientations(b) = Mesh.RefSkeleton(b).BonePos.Orientation;
+			CachedPositions(b) = Mesh.RefSkeleton(b).BonePos.Position;
+		}
+		CacheActive = false;
 		// If tween-starting base channel, initialize with Reference skeleton for immediate tweening capability ?
 		/*
 		if( Blends.Num() && (Blends(0).AnimFrame < 0.0f) )
