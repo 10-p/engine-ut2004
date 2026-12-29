@@ -117,6 +117,7 @@ public:
 	TArray<ALuint>		BufferIds;
 	INT					BufferQueueIndex,
 						BufferUnqueueIndex;
+	UBOOL				Dry;				// Plays without the listener's EAX effect.
 };
 
 

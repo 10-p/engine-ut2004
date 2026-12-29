@@ -702,6 +702,13 @@ void UALAudioSubsystem::PlaySound( FSoundSource* InSource )
             alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_OCCLUSION, sid, &Occlusion, sizeof(Occlusion));
 		else
 			alEAXSet(&DSPROPSETID_EAX20_BufferProperties, DSPROPERTY_EAX20BUFFER_OCCLUSION, sid, &Occlusion, sizeof(Occlusion));
+
+		// The level at which the source feeds the listener's effect, in hundredths of a decibel.
+		INT Room = Buffer->Dry ? -10000 : 0;
+		if( EAXVersion >= 3 )
+			alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_ROOM, sid, &Room, sizeof(Room));
+		else
+			alEAXSet(&DSPROPSETID_EAX20_BufferProperties, DSPROPERTY_EAX20BUFFER_ROOM, sid, &Room, sizeof(Room));
 	}
 #endif
 
@@ -1893,6 +1900,7 @@ FALSoundBuffer::FALSoundBuffer( UALAudioSubsystem* InAudioSubsystem )
 	Sound				= NULL;
 	BufferQueueIndex	= 0;
 	BufferUnqueueIndex	= 0;
+	Dry					= 0;
 	unguard;
 }
 
@@ -1953,6 +1961,10 @@ FALSoundBuffer* FALSoundBuffer::Init( USound* Sound, UALAudioSubsystem* AudioSub
 				delete Buffer;
 				return NULL;
 			}
+
+			// Music has no room, nor has any other stereo stream: DirectSound's 3D buffers, where the game's own OpenAL
+			// library applies EAX, are mono.
+			Buffer->Dry = (Sound->GetFlags() & SF_Music) || Buffer->AudioStream->GetFormat() == AL_FORMAT_STEREO16;
 
 			// Set duration.
 			Sound->SetDuration( Buffer->AudioStream->GetDuration() );
