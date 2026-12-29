@@ -1398,6 +1398,10 @@ void UALAudioSubsystem::SetEAXEffect()
 
 	ALenum EAXResult = AL_NO_ERROR;	// checked below, logged once
 
+	// The library takes a whole effect or nothing of it, and keeps the last one then. A value a map has outside EAX's
+	// limits goes in as the limit.
+	#define EAX_RANGE(Kind,Name,Value) Clamp( Value, Kind##_MIN##Name, Kind##_MAX##Name )
+
 	if( EAXVersion >= 3 )
 	{
 		if( !Listener->EAXEffect )
@@ -1464,28 +1468,28 @@ void UALAudioSubsystem::SetEAXEffect()
 			_EAXLISTENERPROPERTIES EAXProperties;
 
 			EAXProperties.ulEnvironment				= EAX_ENVIRONMENT_GENERIC;
-			EAXProperties.flEnvironmentSize			= Listener->EAXEffect->EnvironmentSize;
-			EAXProperties.flEnvironmentDiffusion	= Listener->EAXEffect->EnvironmentDiffusion;
-			EAXProperties.lRoom						= Listener->EAXEffect->Room;
-			EAXProperties.lRoomHF					= Listener->EAXEffect->RoomHF;
-			EAXProperties.lRoomLF					= Listener->EAXEffect->RoomLF;
-			EAXProperties.flDecayTime				= Listener->EAXEffect->DecayTime;
-			EAXProperties.flDecayHFRatio			= Listener->EAXEffect->DecayHFRatio;
-			EAXProperties.flDecayLFRatio			= Listener->EAXEffect->DecayLFRatio;
-			EAXProperties.lReflections				= Listener->EAXEffect->Reflections;
-			EAXProperties.flReflectionsDelay		= Listener->EAXEffect->ReflectionsDelay;
+			EAXProperties.flEnvironmentSize			= EAX_RANGE( EAXLISTENER, ENVIRONMENTSIZE, Listener->EAXEffect->EnvironmentSize );
+			EAXProperties.flEnvironmentDiffusion	= EAX_RANGE( EAXLISTENER, ENVIRONMENTDIFFUSION, Listener->EAXEffect->EnvironmentDiffusion );
+			EAXProperties.lRoom						= EAX_RANGE( EAXLISTENER, ROOM, Listener->EAXEffect->Room );
+			EAXProperties.lRoomHF					= EAX_RANGE( EAXLISTENER, ROOMHF, Listener->EAXEffect->RoomHF );
+			EAXProperties.lRoomLF					= EAX_RANGE( EAXLISTENER, ROOMLF, Listener->EAXEffect->RoomLF );
+			EAXProperties.flDecayTime				= EAX_RANGE( EAXLISTENER, DECAYTIME, Listener->EAXEffect->DecayTime );
+			EAXProperties.flDecayHFRatio			= EAX_RANGE( EAXLISTENER, DECAYHFRATIO, Listener->EAXEffect->DecayHFRatio );
+			EAXProperties.flDecayLFRatio			= EAX_RANGE( EAXLISTENER, DECAYLFRATIO, Listener->EAXEffect->DecayLFRatio );
+			EAXProperties.lReflections				= EAX_RANGE( EAXLISTENER, REFLECTIONS, Listener->EAXEffect->Reflections );
+			EAXProperties.flReflectionsDelay		= EAX_RANGE( EAXLISTENER, REFLECTIONSDELAY, Listener->EAXEffect->ReflectionsDelay );
 			EAXProperties.vReflectionsPan			= *((EAXVECTOR*)&Listener->EAXEffect->ReflectionsPan);
-			EAXProperties.lReverb					= Listener->EAXEffect->Reverb;
-			EAXProperties.flReverbDelay				= Listener->EAXEffect->ReverbDelay;
+			EAXProperties.lReverb					= EAX_RANGE( EAXLISTENER, REVERB, Listener->EAXEffect->Reverb );
+			EAXProperties.flReverbDelay				= EAX_RANGE( EAXLISTENER, REVERBDELAY, Listener->EAXEffect->ReverbDelay );
 			EAXProperties.vReverbPan				= *((EAXVECTOR*)&Listener->EAXEffect->ReverbPan);
-			EAXProperties.flEchoTime				= Listener->EAXEffect->EchoTime;
-			EAXProperties.flEchoDepth				= Listener->EAXEffect->EchoDepth;
-			EAXProperties.flModulationTime			= Listener->EAXEffect->ModulationTime;
-			EAXProperties.flModulationDepth			= Listener->EAXEffect->ModulationDepth;
+			EAXProperties.flEchoTime				= EAX_RANGE( EAXLISTENER, ECHOTIME, Listener->EAXEffect->EchoTime );
+			EAXProperties.flEchoDepth				= EAX_RANGE( EAXLISTENER, ECHODEPTH, Listener->EAXEffect->EchoDepth );
+			EAXProperties.flModulationTime			= EAX_RANGE( EAXLISTENER, MODULATIONTIME, Listener->EAXEffect->ModulationTime );
+			EAXProperties.flModulationDepth			= EAX_RANGE( EAXLISTENER, MODULATIONDEPTH, Listener->EAXEffect->ModulationDepth );
 			EAXProperties.flAirAbsorptionHF			= 0.f; // Listener->EAXEffect->AirAbsorptionHF;
-			EAXProperties.flHFReference				= Listener->EAXEffect->HFReference;
-			EAXProperties.flLFReference				= Listener->EAXEffect->LFReference;
-			EAXProperties.flRoomRolloffFactor		= Listener->EAXEffect->RoomRolloffFactor;
+			EAXProperties.flHFReference				= EAX_RANGE( EAXLISTENER, HFREFERENCE, Listener->EAXEffect->HFReference );
+			EAXProperties.flLFReference				= EAX_RANGE( EAXLISTENER, LFREFERENCE, Listener->EAXEffect->LFReference );
+			EAXProperties.flRoomRolloffFactor		= EAX_RANGE( EAXLISTENER, ROOMROLLOFFFACTOR, Listener->EAXEffect->RoomRolloffFactor );
 			EAXProperties.ulFlags					= Flags;
 
 			EAXResult = alEAXSet(&DSPROPSETID_EAX30_ListenerProperties,DSPROPERTY_EAXLISTENER_ALLPARAMETERS, NULL, &EAXProperties, sizeof(EAXProperties));
@@ -1543,23 +1547,24 @@ void UALAudioSubsystem::SetEAXEffect()
 			_EAX20LISTENERPROPERTIES EAXProperties;
 
 			EAXProperties.dwEnvironment				= EAX20_ENVIRONMENT_GENERIC;
-			EAXProperties.flEnvironmentSize			= Listener->EAXEffect->EnvironmentSize;
-			EAXProperties.flEnvironmentDiffusion	= Listener->EAXEffect->EnvironmentDiffusion;
-			EAXProperties.lRoom						= Listener->EAXEffect->Room;
-			EAXProperties.lRoomHF					= Listener->EAXEffect->RoomHF;
-			EAXProperties.flDecayTime				= Listener->EAXEffect->DecayTime;
-			EAXProperties.flDecayHFRatio			= Listener->EAXEffect->DecayHFRatio;
-			EAXProperties.lReflections				= Listener->EAXEffect->Reflections;
-			EAXProperties.flReflectionsDelay		= Listener->EAXEffect->ReflectionsDelay;
-			EAXProperties.lReverb					= Listener->EAXEffect->Reverb;
-			EAXProperties.flReverbDelay				= Listener->EAXEffect->ReverbDelay;
+			EAXProperties.flEnvironmentSize			= EAX_RANGE( EAX20LISTENER, ENVIRONMENTSIZE, Listener->EAXEffect->EnvironmentSize );
+			EAXProperties.flEnvironmentDiffusion	= EAX_RANGE( EAX20LISTENER, ENVIRONMENTDIFFUSION, Listener->EAXEffect->EnvironmentDiffusion );
+			EAXProperties.lRoom						= EAX_RANGE( EAX20LISTENER, ROOM, Listener->EAXEffect->Room );
+			EAXProperties.lRoomHF					= EAX_RANGE( EAX20LISTENER, ROOMHF, Listener->EAXEffect->RoomHF );
+			EAXProperties.flDecayTime				= EAX_RANGE( EAX20LISTENER, DECAYTIME, Listener->EAXEffect->DecayTime );
+			EAXProperties.flDecayHFRatio			= EAX_RANGE( EAX20LISTENER, DECAYHFRATIO, Listener->EAXEffect->DecayHFRatio );
+			EAXProperties.lReflections				= EAX_RANGE( EAX20LISTENER, REFLECTIONS, Listener->EAXEffect->Reflections );
+			EAXProperties.flReflectionsDelay		= EAX_RANGE( EAX20LISTENER, REFLECTIONSDELAY, Listener->EAXEffect->ReflectionsDelay );
+			EAXProperties.lReverb					= EAX_RANGE( EAX20LISTENER, REVERB, Listener->EAXEffect->Reverb );
+			EAXProperties.flReverbDelay				= EAX_RANGE( EAX20LISTENER, REVERBDELAY, Listener->EAXEffect->ReverbDelay );
 			EAXProperties.flAirAbsorptionHF			= 0.f;// Listener->EAXEffect->AirAbsorptionHF;
-			EAXProperties.flRoomRolloffFactor		= Listener->EAXEffect->RoomRolloffFactor;
+			EAXProperties.flRoomRolloffFactor		= EAX_RANGE( EAX20LISTENER, ROOMROLLOFFFACTOR, Listener->EAXEffect->RoomRolloffFactor );
 			EAXProperties.dwFlags					= Flags;
 
 			EAXResult = alEAXSet(&DSPROPSETID_EAX20_ListenerProperties,DSPROPERTY_EAX20LISTENER_ALLPARAMETERS, NULL, &EAXProperties, sizeof(EAXProperties));
 		}
 	}
+	#undef EAX_RANGE
 
 	// Say once that EAX works: the first zone room effect the library accepted, or the first one it
 	// refused (and why).
