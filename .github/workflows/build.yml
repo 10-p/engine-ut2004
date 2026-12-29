@@ -210,7 +210,7 @@ jobs:
         if: matrix.platform != ''
         run: python3 vendor/release/package.py archive ${{ matrix.platform }} --version "${{ needs.version.outputs.version }}" --out out
 
-      # Retention: 7 days. The default (90) fills the artifact storage quota, and a full quota fails
+      # Retention: 2 days. The default (90) fills the artifact storage quota, and a full quota fails
       # `upload-artifact` and turns the run red. The newest build is kept in the "latest" release.
       - uses: actions/upload-artifact@v7
         if: matrix.platform != ''
@@ -218,7 +218,7 @@ jobs:
           name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-${{ matrix.platform }}
           path: out/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
       # The physics reference: its binaries as built, a run artifact only (no release has it).
       - uses: actions/upload-artifact@v7
@@ -230,7 +230,7 @@ jobs:
             build-${{ matrix.preset }}/Source/SDLLaunch/libopenal.so
             build-${{ matrix.preset }}/Source/UCC/ucc-bin
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   windows:
     name: windows ${{ matrix.preset }} (MinGW-w64 cross)
@@ -363,13 +363,13 @@ jobs:
       - name: Pack the release archive
         run: python3 vendor/release/package.py archive ${{ matrix.platform }} --version "${{ needs.version.outputs.version }}" --out out
 
-      # Retention: 7 days (see the linux job).
+      # Retention: 2 days (see the linux job).
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-${{ matrix.platform }}
           path: out/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   web:
     name: web (wasm-perf)
@@ -491,18 +491,18 @@ jobs:
       - name: Name the APK
         run: python3 vendor/release/package.py archive android --version "${{ needs.version.outputs.version }}" --out out
 
-      # Retention: 7 days (see the linux job).
+      # Retention: 2 days (see the linux job).
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.version.outputs.game }}-${{ needs.version.outputs.version }}-android-test
           path: out/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   # ---------------------------------------------------------------------------
   # The rolling "latest" release: the newest build of a tracked branch, kept until the next one
   # replaces it. Artifact retention cannot express "keep the latest" (GitHub expires artifacts purely
-  # by age), and release assets do not expire, so per-push artifacts keep their short 7 days.
+  # by age), and release assets do not expire, so per-push artifacts keep their short 2 days.
   #
   # Delete-then-create: a rolling tag has to move, and `gh release edit --target` does not move a
   # published release's tag; recreating it also drops assets that are no longer produced, so a retired
@@ -571,7 +571,7 @@ jobs:
               "Built: $(date -u '+%Y-%m-%d %H:%M UTC')" \
               "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
               "" \
-              "These assets do not expire. The per-push artifacts on the run page do, after 7 days." \
+              "These assets do not expire. The per-push artifacts on the run page do, after 2 days." \
               ""
             python3 vendor/release/package.py notes --version "$VERSION" --glibc-from out/*.tar.gz
           } > "$RUNNER_TEMP/notes.md"
