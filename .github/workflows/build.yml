@@ -445,7 +445,11 @@ jobs:
       # local.properties for this runner's SDK.
       - name: Install the NDK + CMake and point the build at this runner's SDK
         run: |
-          sdkmanager --install "ndk;28.2.13676358" "cmake;4.1.2" >/dev/null
+          # Three tries, 30 s apart: sdkmanager does not take up a broken download again.
+          for i in 1 2 3; do
+            sdkmanager --install "ndk;28.2.13676358" "cmake;4.1.2" >/dev/null && break
+            [ "$i" -lt 3 ] || exit 1; echo "sdkmanager failed: again in 30 s"; sleep 30
+          done
           printf 'sdk.dir=%s\nndk.dir=%s/ndk/28.2.13676358\n' "$ANDROID_HOME" "$ANDROID_HOME" > Android/local.properties
 
       # The release variant, signed with a key made here and dropped with the runner (UE_ANDROID_SIGNING, as
