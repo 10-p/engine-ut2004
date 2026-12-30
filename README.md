@@ -17,6 +17,7 @@ Requires assets from a retail UT2004 install. Every preset, option and driver: [
 * WebRTC net driver (`WebRTCDrv`): browser-to-browser multiplayer over WebRTC data channels, with LAN-style discovery in the server browser.
 * Proxy net driver (`ProxyNetDrv`): a browser client joins a native server through a WebSocket-to-UDP game proxy.
 * OpenAL Soft audio on every target, including the web (AudioWorklet) and optional HRTF.
+* Voice chat on every target, including the web, between clients and with a listen server's own player.
 * Karma physics from the recovered, portable sources ([10-p/metoolkit-karma-decomp](https://github.com/10-p/metoolkit-karma-decomp)) on every target.
 * 64-bit and ARM support: x86-64, arm64 and armv7 builds, the server's web admin included.
 * Windows build: MinGW-w64 cross builds, 32-bit (with Pixomatic) and 64-bit.

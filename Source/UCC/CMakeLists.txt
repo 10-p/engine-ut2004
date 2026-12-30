@@ -34,8 +34,8 @@ target_include_directories(${PROJECT_NAME} PRIVATE
   ${CMAKE_SOURCE_DIR}/Source/Engine/Src
 )
 
-# No Editor target; ALAudio is omitted, so WITH_SPEEX has no effect here.
-target_compile_definitions(${PROJECT_NAME} PRIVATE UCC_NO_EDITOR=1 WITH_SPEEX=0)
+# No Editor target.
+target_compile_definitions(${PROJECT_NAME} PRIVATE UCC_NO_EDITOR=1)
 
 # Headless static link set (SDLLaunch's minus the client-only packages: render driver, SDL viewport,
 # ALAudio). --whole-archive keeps every module's package-registrant global ctor.

@@ -39,23 +39,35 @@
 class FALVoiceModule
 {
 public:
-	FALVoiceModule( class UALAudioSubsystem* InAudioSubsystem, FAudioCaptureDevice* InCaptureDevice );
+	FALVoiceModule( class UALAudioSubsystem* InAudioSubsystem );
 	~FALVoiceModule();
 
 	void SetEncoder( EVoiceCodec InVoiceCodec );
 
+	void EnterRooms();
 	INT Encode();
 	UBOOL Decode( FVoiceInfo* VoiceInfo );
 
 	void NoteDestroy( AActor* Actor );
 
+	// Whether the player's voice is being recorded.
+	UBOOL IsTalking() { return CapturingVoice; }
+
 protected:
+	void Record( UBOOL On );
+	UBOOL OpenMicrophone( UBOOL Ask );
+	void NoMicrophone();
+
 	UALAudioSubsystem*			AudioSubsystem;
 	FAudioCaptureDevice*		CaptureDevice;
 
 	DWORD						CaptureOffset;
 	UBOOL						CapturingVoice,
-								VADActive;
+								VADActive,
+								Recording;			// Record's last argument.
+	DOUBLE						NextMicrophoneTry,	// When to look whether the player has answered the system's question.
+								NextEntry;			// When to look at the chat rooms.
+	AVoiceChatReplicationInfo*	EnteredRooms;		// The server's rooms a client has been entered into.
 
 	TMap<INT, APawn*>			PlayerIDToPawn;
 

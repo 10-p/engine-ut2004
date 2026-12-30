@@ -125,6 +125,7 @@ UNetDriver::UNetDriver()
 	ProfileStats	   = ParseParam(appCmdLine(),TEXT("profilestats"));
 	appMemzero( VoiceInfos, VOICE_MAX_CHATTERS * sizeof(FVoiceInfo*) );
 	appMemset( VoiceAckMap, USOCK_Closed, VOICE_MAX_CHATTERS * VOICE_MAX_CHATTERS * sizeof(BYTE) );
+	HostVoice = INDEX_NONE;
 	unguard;
 }
 void UNetDriver::StaticConstructor()
@@ -211,6 +212,10 @@ void UNetDriver::Serialize( FArchive& Ar )
 
 	// Prevent referenced objects from being garbage collected.
 	Ar << ClientConnections << ServerConnection << MasterMap << RoleProperty << RemoteRoleProperty;
+	if( !Ar.IsLoading() && !Ar.IsSaving() )
+		for( INT i=0; i<VOICE_MAX_CHATTERS; i++ )
+			if( VoiceInfos[i] )
+				Ar << VoiceInfos[i]->VoiceSound;
 
 	unguard;
 }
@@ -229,6 +234,10 @@ void UNetDriver::Destroy()
 	while( ClientConnections.Num() )
 		delete ClientConnections( 0 );
 	unguard;
+
+	if( HostVoice != INDEX_NONE )
+		UVoiceChannel::RemoveVoiceInfo( VoiceInfos[HostVoice] );
+	HostVoice = INDEX_NONE;
 
 	// Low level destroy.
 	LowLevelDestroy();

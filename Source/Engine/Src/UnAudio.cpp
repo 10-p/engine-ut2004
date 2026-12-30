@@ -859,9 +859,8 @@ UBOOL FSoundSource::UpdateBase( FLOAT DeltaTime )
 FListener::FListener()
 {
 	guard(FListener::FListener);
-	EAXEffect		= NULL;
-	LastEAXEffect	= (UI3DL2Listener*) ((PTRINT) 0xDEADDEAD); // ensures that EAX effect is set at least once.
 	Initialized		= 0;
+	Reset();
 	unguard;
 }
 
@@ -896,6 +895,9 @@ void FListener::Update( FVector InUp, FVector InRight, FVector InFront, FVector 
 void FListener::Reset()
 {
 	guard(FListener::Reset);
+	// No effect's address: the next Update hands it to LastEAXEffect, so the effect it finds is set, whatever it is.
+	EAXEffect		= (UI3DL2Listener*) ((PTRINT) 0xDEADDEAD);
+	LastEAXEffect	= EAXEffect;
 	unguard;
 }
 

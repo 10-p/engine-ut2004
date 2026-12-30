@@ -172,6 +172,11 @@ system library (`libopenal.so.1`; the retail `DefOpenAL32.dll` on Windows). The 
 never linked as DT_NEEDED. A run tree that takes the Linux binary takes `libopenal.so` with it. On Android it plays
 through OpenSL ES and is built without C++20 modules (`ALSOFT_ENABLE_MODULES=OFF`) and without RTKit.
 
+Voice chat is in every build: the Speex codec from `Thirdparty/Speex`, and OpenAL's capture device as the microphone
+(the web's is in the fork's `web` backend). It is opened at the first press of the talk key (`VoiceTalk`, F) in a network
+game and records while the key is held; Android and the browser ask the player then. A game without teams talks on the
+Local channel by default (`[Engine.PlayerController] DefaultActiveChannel`), which reaches 1000 units.
+
 ## Render devices and drivers
 
 | Switch | Render device | Built in |

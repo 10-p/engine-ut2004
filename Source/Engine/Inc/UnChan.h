@@ -250,7 +250,15 @@ class ENGINE_API UVoiceChannel : public UChannel
 	void ReceivedStatusPacket( FVoiceInfo* VoiceInfo, EVoicePacketType PacketType );
 	void SendVoicePacket( FVoiceInfo* VoiceInfo );
 		
-	UBOOL AllowVoiceTransmission( APlayerController* Dest, FVoiceInfo& VoiceInfo ) const;
+	// Server: sends a speaker's packet to those who may hear him, a listen server's own player among them.
+	static void RelayVoice( UNetDriver* Driver, APlayerController* Speaker, FVoiceInfo* VoiceInfo );
+	static UBOOL AllowVoiceTransmission( APlayerController* Speaker, APlayerController* Dest, FVoiceInfo& VoiceInfo );
+
+	// The slot of a listen server's own player, made at the first call; NULL without voice chat.
+	static FVoiceInfo* GetHostVoice( APlayerController* Host );
+
+	// Frees a speaker's slot and what the audio device plays for it.
+	static void RemoveVoiceInfo( FVoiceInfo*& VoiceInfo );
 };
 
 #include "UnForcePacking_end.h"
