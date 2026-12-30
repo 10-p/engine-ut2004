@@ -442,13 +442,13 @@ and `ucc-bin`), `windows-x86` (`.zip`, from `build-windows`: `ut2004-pixo.exe`, 
 
 ## CI
 
-`.github/workflows/build.yml` runs on every push and pull request. It checks the generated inis
+`.github/workflows/build.yml` runs on every push and pull request, and on demand. It checks the generated inis
 (`tools/dev/sync-android-ini.py --check`) and `release/release.json`; builds `native`, `native64` and the physics
 reference `legacy-karma` (in an `ubuntu:24.04` container), `windows` and `windows64`, `wasm-perf` and the Android
 APK; asserts the physics each binary carries, the Windows imports, the web descriptor and that the APK packages all
 three ABIs and is signed with the key the job made; and uploads each platform's release archive and the APK
 (`ut2004-<version>-android-test.apk`, `assembleRelease` signed with that throwaway key: it cannot update an installed
-release) for 7 days, the physics reference's binaries as they are. The web build links empty stand-ins for two asset
+release) for 2 days, the physics reference's binaries as they are. The web build links empty stand-ins for two asset
 files and uploads nothing. The version is `package.py version`'s. A push to `main` also replaces the rolling `latest`
 release with the archives, the APK and the packer's notes. CI does not run the game, and it makes no versioned
 release.
