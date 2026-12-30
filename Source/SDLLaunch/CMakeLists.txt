@@ -71,7 +71,7 @@ if(EMSCRIPTEN)
   set(LINK_PACKAGES
     Engine Core Fire IpDrv WebRTCDrv UWeb XGame XInterface
     GL4ESDrv OpenGL4Drv ALAudio Onslaught
-    zlib ogg vorbis
+    zlib ogg vorbis Speex
   )
   if(UE_WITH_PROXYNET)
     list(APPEND LINK_PACKAGES ProxyNetDrv)
@@ -88,11 +88,8 @@ else()
   if(UE_HAS_PIXODRV)
     list(APPEND LINK_PACKAGES PixoDrv)
   endif()
-  list(APPEND LINK_PACKAGES OpenGL4Drv ALAudio Onslaught zlib ogg vorbis)
+  list(APPEND LINK_PACKAGES OpenGL4Drv ALAudio Onslaught zlib ogg vorbis Speex)
 endif()
-
-# WITH_SPEEX=0: ALAudio voice capture/VoIP disabled (no Speex dependency)
-target_compile_definitions(${PROJECT_NAME} PRIVATE WITH_SPEEX=0)
 
 list(APPEND LINK_PACKAGES SDL2Drv)
 

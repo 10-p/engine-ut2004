@@ -198,6 +198,9 @@ class ALAUDIO_API UALAudioSubsystem : public UAudioSubsystem
 	// Helper functions.
 	virtual void SetTransientSource( FSoundSource* Source );
 	virtual void SetEAXEffect();
+#if WITH_SPEEX
+	void UpdateVoiceChat();
+#endif
 
 #ifdef WITH_LIPSINC
 	void PauseSound( INT Index );
@@ -257,7 +260,7 @@ protected:
 #endif
 
 #if WITH_SPEEX
-	// Voice encoding/ decoding.
+	// Voice encoding/ decoding; only in a network game with voice chat on.
 	FALVoiceModule*				VoiceModule;
 #endif
 

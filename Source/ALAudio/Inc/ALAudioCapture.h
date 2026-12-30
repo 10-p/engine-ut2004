@@ -25,12 +25,6 @@ typedef struct ALCdevice_struct ALCdevice;
 typedef struct ALCcontext_struct ALCcontext;
 #endif
 
-#if USE_DIRECTSOUND
-#pragma pack(push,8)
-#include <dsound.h>
-#pragma pack(pop)
-#endif
-
 /*------------------------------------------------------------------------------------
 	FALAudioCaptureDevice.
 ------------------------------------------------------------------------------------*/
@@ -51,20 +45,17 @@ public:
 	virtual DWORD GetCurrentOffset();
 	virtual	DWORD GetAvailableSamples( DWORD Offset, EAudioCaptureType Type );
 	virtual DWORD GetSamplesPerSecond();
+	virtual UBOOL IsLost();
 
 protected:
-	#if USE_DIRECTSOUND
-	LPDIRECTSOUNDCAPTURE		CaptureDevice;
-	LPDIRECTSOUNDCAPTUREBUFFER	CaptureBuffer;
-	#endif
+	INT GetPending();
+	UBOOL ReadPending( INT Samples );
 
-	// ALC_EXT_capture support...
-	UBOOL						HaveALCaptureExt;
 	ALCdevice*					ALCaptureDevice;
-	BYTE*						ALCaptureBuffer;
 	ALenum						alc_capture_samples;  // !!! FIXME: put this in the headers.
- 
-	DWORD						CaptureBufferSize;
+	SHORT*						CaptureBuffer;
+	INT							CaptureBufferSize;	// Samples.
+
 	FCriticalSection			CriticalSection;
 	INT							RecordCount;
 

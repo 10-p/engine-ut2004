@@ -342,6 +342,9 @@ public:
 	virtual DWORD GetCurrentOffset() = 0;
 	virtual	DWORD GetAvailableSamples( DWORD Offset, EAudioCaptureType Type ) = 0;
 	virtual DWORD GetSamplesPerSecond() = 0;
+
+	// Refused, unplugged or taken away: the device will record no more.
+	virtual UBOOL IsLost() = 0;
 };
 
 /*-----------------------------------------------------------------------------

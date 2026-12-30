@@ -1687,14 +1687,17 @@ void UVoiceChannel::SendStatusPacket( FVoiceInfo* InVoiceInfo, EVoicePacketType 
 	unguard;
 }
 
-// Frees a speaker's slot and what the audio device plays for it.
-static void RemoveVoiceInfo( FVoiceInfo*& VoiceInfo )
+//
+//	UVoiceChannel::RemoveVoiceInfo
+//
+void UVoiceChannel::RemoveVoiceInfo( FVoiceInfo*& VoiceInfo )
 {
-	guard(RemoveVoiceInfo);
+	guard(UVoiceChannel::RemoveVoiceInfo);
 	delete [] VoiceInfo->PacketData;
 	VoiceInfo->PacketData = NULL;
 
-	if( UTexture::__Client && UTexture::__Client->Engine->Audio && VoiceInfo->VoiceSound )
+	// (The collector may have taken the sound first.)
+	if( UTexture::__Client && UTexture::__Client->Engine->Audio && VoiceInfo->VoiceSound && !GIsGarbageCollecting )
 		UTexture::__Client->Engine->Audio->PlayVoicePacket( VoiceInfo );
 
 	delete VoiceInfo;
@@ -1811,18 +1814,15 @@ void UVoiceChannel::Destroy()
 		for( INT i=0; i<Connection->Driver->ClientConnections.Num(); i++ )
 		{
 			UVoiceChannel* VoiceChannel = Connection->Driver->ClientConnections(i)->VoiceChannel;
-			if( VoiceInfo && VoiceChannel && (Connection->Driver->VoiceAckMap[VoiceInfo->VoiceIndex][VoiceIndex] != USOCK_Closed) )
+			if( VoiceInfo && VoiceChannel && !VoiceChannel->Closing && VoiceChannel->VoiceIndex<VOICE_MAX_CHATTERS && (Connection->Driver->VoiceAckMap[VoiceIndex][VoiceChannel->VoiceIndex] != USOCK_Closed) )
 				VoiceChannel->SendStatusPacket( VoiceInfo, VOICEPACKET_RemoveChatter );
 		}			
 
 		for( INT i=0; i<VOICE_MAX_CHATTERS; i++ )
 			Connection->Driver->VoiceAckMap[i][VoiceIndex] = USOCK_Closed; // [Sender][Recipient]
 
-		delete [] VoiceInfo->PacketData;
-		VoiceInfo->PacketData	= NULL;
-		delete VoiceInfo;
-		VoiceInfo				= NULL;
-		VoiceIndex				= 255;
+		RemoveVoiceInfo( VoiceInfo );
+		VoiceIndex = 255;
 	}
 
 	check(Connection->Channels[ChIndex]==this);
@@ -1838,11 +1838,36 @@ void UVoiceChannel::Serialize(FArchive& Ar)
 {
 	guard(UVoiceChannel::Serialize);
 	Super::Serialize(Ar);
-	if( !Ar.IsLoading() && !Ar.IsSaving() )
+	if( !Ar.IsLoading() && !Ar.IsSaving() && VoiceIndex<VOICE_MAX_CHATTERS )
 	{
 		FVoiceInfo* VoiceInfo = Connection->Driver->VoiceInfos[VoiceIndex];
 		check( VoiceInfo ); //!!VOIP TODO
 		Ar << VoiceInfo->VoiceSound;
+	}
+	unguard;
+}
+
+//
+//	Plays a packet for the player at this computer and shows who talks.
+//
+static void PlayVoice( APlayerController* Listener, FVoiceInfo* VoiceInfo )
+{
+	guard(PlayVoice);
+	if( !UTexture::__Client || !UTexture::__Client->Engine->Audio )
+		return;
+
+	if( !VoiceInfo->VoiceSound )
+	{
+		VoiceInfo->VoiceSound = new USound( SF_Voice | SF_No3D );
+		VoiceInfo->VoiceSound->VoiceCodec = VoiceInfo->VoiceCodec;
+	}
+
+	UTexture::__Client->Engine->Audio->PlayVoicePacket( VoiceInfo );
+
+	if( Listener && Listener->myHUD && (Listener->myHUD->LastPlayerIDTalking==0 || Listener->myHUD->LastPlayerIDTalking==VoiceInfo->PlayerID) )
+	{
+		Listener->myHUD->LastPlayerIDTalking		= VoiceInfo->PlayerID;
+		Listener->myHUD->LastPlayerIDTalkingTime	= Listener->Level->TimeSeconds;
 	}
 	unguard;
 }
@@ -1890,34 +1915,7 @@ void UVoiceChannel::ReceivedBunch( FInBunch& Bunch )
 			if( Bunch.IsError() )
 				break;
 
-			// We must have either an active room or be a logged in admin to transmit.
-			if( !Connection->Actor || (!Connection->Actor->ActiveRoom && !Connection->Actor->AdminManager) )
-			{
-				unclock(GStats.DWORDStats(GEngineStats.STATS_Net_VoiceTime));
-				return;
-			}
-
-			// Iterate over clients.
-			for( INT i=Connection->Driver->ClientConnections.Num()-1; i>=0; i-- )
-			{
-				UNetConnection* ClientConnection	= Connection->Driver->ClientConnections(i);
-				UVoiceChannel*&	VoiceChannel		= ClientConnection->VoiceChannel;
-
-				// Only send if the other player is in our ActiveRoom or if we are logged in as admin
-				if( AllowVoiceTransmission(ClientConnection->Actor, *VoiceInfo) )
-				{
-					if( VoiceChannel && !VoiceChannel->Closing )
-					{
-						// Don't send data till connection has been established by the other end as packet size is variable.
-						check( VoiceInfo->VoiceIndex == VoiceIndex ); //!!VOIP TODO
-						if( Connection->Driver->VoiceAckMap[VoiceInfo->VoiceIndex][VoiceChannel->VoiceIndex] == USOCK_Open )
-							VoiceChannel->SendVoicePacket( VoiceInfo );
-						else
-						if( Connection->Driver->VoiceAckMap[VoiceInfo->VoiceIndex][VoiceChannel->VoiceIndex] == USOCK_Closed )
-							VoiceChannel->SendStatusPacket( VoiceInfo, VOICEPACKET_AddChatter );
-					}
-				}
-			}
+			RelayVoice( Connection->Driver, Connection->Actor, VoiceInfo );
 		}
 		else
 		{
@@ -1931,22 +1929,7 @@ void UVoiceChannel::ReceivedBunch( FInBunch& Bunch )
 			if( Bunch.IsError() )
 				break;
 			
-			if( UTexture::__Client && UTexture::__Client->Engine->Audio )
-			{
-				if( !VoiceInfo->VoiceSound )
-				{
-					VoiceInfo->VoiceSound = new USound( SF_Voice | SF_No3D );
-					VoiceInfo->VoiceSound->VoiceCodec = VoiceInfo->VoiceCodec;
-				}
-
-				UTexture::__Client->Engine->Audio->PlayVoicePacket( VoiceInfo );
-	
-				if( Connection->Actor->myHUD && (Connection->Actor->myHUD->LastPlayerIDTalking==0 || Connection->Actor->myHUD->LastPlayerIDTalking==VoiceInfo->PlayerID) )
-				{
-					Connection->Actor->myHUD->LastPlayerIDTalking		= VoiceInfo->PlayerID;
-					Connection->Actor->myHUD->LastPlayerIDTalkingTime	= Connection->Actor->Level->TimeSeconds;
-				}
-			}
+			PlayVoice( Connection->Actor, VoiceInfo );
 		}
 	}
 
@@ -1954,35 +1937,116 @@ void UVoiceChannel::ReceivedBunch( FInBunch& Bunch )
 	unguard;
 }
 
-UBOOL UVoiceChannel::AllowVoiceTransmission( APlayerController* Dest, FVoiceInfo& VoiceInfo ) const
+//
+//	UVoiceChannel::RelayVoice
+//
+void UVoiceChannel::RelayVoice( UNetDriver* Driver, APlayerController* Speaker, FVoiceInfo* VoiceInfo )
+{
+	guard(UVoiceChannel::RelayVoice);
+
+	// We must have either an active room or be a logged in admin to transmit.
+	if( !Speaker || (!Speaker->ActiveRoom && !Speaker->AdminManager) )
+		return;
+
+	// Iterate over clients.
+	for( INT i=Driver->ClientConnections.Num()-1; i>=0; i-- )
+	{
+		UNetConnection* ClientConnection	= Driver->ClientConnections(i);
+		UVoiceChannel*	VoiceChannel		= ClientConnection->VoiceChannel;
+
+		// Only send if the other player is in our ActiveRoom or if we are logged in as admin
+		if( AllowVoiceTransmission( Speaker, ClientConnection->Actor, *VoiceInfo ) )
+		{
+			if( VoiceChannel && !VoiceChannel->Closing && VoiceChannel->VoiceIndex<VOICE_MAX_CHATTERS )
+			{
+				// Don't send data till connection has been established by the other end as packet size is variable.
+				if( Driver->VoiceAckMap[VoiceInfo->VoiceIndex][VoiceChannel->VoiceIndex] == USOCK_Open )
+					VoiceChannel->SendVoicePacket( VoiceInfo );
+				else
+				if( Driver->VoiceAckMap[VoiceInfo->VoiceIndex][VoiceChannel->VoiceIndex] == USOCK_Closed )
+					VoiceChannel->SendStatusPacket( VoiceInfo, VOICEPACKET_AddChatter );
+			}
+		}
+	}
+
+	// A listen server's own player has no connection.
+	APlayerController* Host = UTexture::__Client && UTexture::__Client->Viewports.Num() ? UTexture::__Client->Viewports(0)->Actor : NULL;
+	if( Host && Host->XLevel && Host->XLevel->NetDriver==Driver && Host->bVoiceChatEnabled && AllowVoiceTransmission( Speaker, Host, *VoiceInfo ) )
+		PlayVoice( Host, VoiceInfo );
+
+	unguard;
+}
+
+//
+//	UVoiceChannel::GetHostVoice
+//
+FVoiceInfo* UVoiceChannel::GetHostVoice( APlayerController* Host )
+{
+	guard(UVoiceChannel::GetHostVoice);
+
+	UNetDriver* Driver = Host->XLevel->NetDriver;
+	if( !Driver || Driver->ServerConnection || !Host->PlayerReplicationInfo || !Host->PlayerReplicationInfo->PlayerID )
+		return NULL;
+	if( Driver->HostVoice != INDEX_NONE )
+		return Driver->VoiceInfos[Driver->HostVoice];
+	if( !CastChecked<AVoiceChatReplicationInfo>( AVoiceChatReplicationInfo::StaticClass()->GetDefaultObject() )->bEnableVoiceChat )
+		return NULL;
+
+	for( INT i=0; i<VOICE_MAX_CHATTERS; i++ )
+	{
+		if( Driver->VoiceInfos[i] == NULL )
+		{
+			// The narrow band codec is the one every server allows.
+			FVoiceInfo* VoiceInfo		= new FVoiceInfo;
+			VoiceInfo->VoiceSound		= NULL;
+			VoiceInfo->VoiceCodec		= CODEC_48NB;
+			VoiceInfo->PlayerID			= Host->PlayerReplicationInfo->PlayerID;
+			VoiceInfo->PacketSize		= UAudioSubsystem::CodecPacketSize[CODEC_TO_INDEX(CODEC_48NB)];
+			VoiceInfo->ServerOptions	= CastChecked<UGameEngine>( Host->XLevel->Engine )->VoIPAllowVAD ? VOICE_AllowVAD : 0;
+			VoiceInfo->PacketData		= new BYTE[VoiceInfo->PacketSize];
+			VoiceInfo->VoiceIndex		= i;
+			for( INT j=0; j<VOICE_MAX_CHATTERS; j++ )
+				Driver->VoiceAckMap[i][j] = USOCK_Closed;
+
+			Driver->VoiceInfos[i]	= VoiceInfo;
+			Driver->HostVoice		= i;
+			return VoiceInfo;
+		}
+	}
+	return NULL;
+
+	unguard;
+}
+
+UBOOL UVoiceChannel::AllowVoiceTransmission( APlayerController* Speaker, APlayerController* Dest, FVoiceInfo& VoiceInfo )
 {
 	guard(UVoiceChannel::AllowVoiceTransmission);
 
 	// Clear spatialization flag
 	VoiceInfo.ServerOptions &= ~VOICE_AllowSpatialization;
-	if ( !Connection->Actor || !Dest || Connection->Actor == Dest )
+	if ( !Speaker || !Dest || Speaker == Dest )
 		return 0;
 
-	if ( !Connection->Actor->PlayerReplicationInfo || !Dest->PlayerReplicationInfo )
+	if ( !Speaker->PlayerReplicationInfo || !Dest->PlayerReplicationInfo )
 		return 0;
 
-	if ( Connection->Actor->AdminManager )
+	if ( Speaker->AdminManager )
 		return 1;
 
-	if ( Dest->ChatManager && !Dest->ChatManager->eventAcceptVoice(Connection->Actor->PlayerReplicationInfo) )
+	if ( Dest->ChatManager && !Dest->ChatManager->eventAcceptVoice(Speaker->PlayerReplicationInfo) )
 		return 0;
 
-	if ( !Connection->Actor->ActiveRoom->eventIsMember(Dest->PlayerReplicationInfo,0) )
+	if ( !Speaker->ActiveRoom->eventIsMember(Dest->PlayerReplicationInfo,0) )
 		return 0;
 
-	if ( Connection->Actor->ActiveRoom->bLocal )
+	if ( Speaker->ActiveRoom->bLocal )
 	{
-		if ( Connection->Actor->Pawn && Dest->Pawn )
+		if ( Speaker->Pawn && Dest->Pawn )
 		{
-			FVector Distance = Connection->Actor->Pawn->Location - Dest->Pawn->Location;
+			FVector Distance = Speaker->Pawn->Location - Dest->Pawn->Location;
 
 			// VOICECHAT TODO fast line trace to determine if there are any walls between us 
-			if ( Distance.Size() > Connection->Actor->VoiceReplicationInfo->LocalBroadcastRange )
+			if ( Distance.Size() > Speaker->VoiceReplicationInfo->LocalBroadcastRange )
 				return 0;
 
 			VoiceInfo.ServerOptions |= VOICE_AllowSpatialization;

@@ -3,6 +3,10 @@
 
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Voice chat: asked for when the player first holds the talk key (GameActivity.microphone). Refused, or on a
+         device without a microphone, the player still hears the others. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Only for running the game in place from shared storage outside the app's own folder (/sdcard/UT2004,
          an SD card's UT2004): All files access, asked for then. A folder chosen with the folder picker and
          copied into internal storage, or a UT2004 folder in Android/data/com.ut2004.android/files, needs none. -->

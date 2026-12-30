@@ -1,7 +1,9 @@
 package com.ut2004.android;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -39,6 +41,7 @@ import org.libsdl.app.SDLActivity;
  */
 public class GameActivity extends SDLActivity {
     private static final String TAG = "UT2004";
+    private static final int REQUEST_MICROPHONE = 100;
     private static boolean bridgeLoaded = false;
 
     // Storage-mode selection. MainActivity's launcher puts one of these on the launch Intent;
@@ -119,6 +122,27 @@ public class GameActivity extends SDLActivity {
     // Semantic button ids -- keep in sync with EAndroidTouchButton in SDL2Viewport.cpp.
     private static final int BTN_FIRE = 0, BTN_ALTFIRE = 1, BTN_JUMP = 2, BTN_CROUCH = 3,
             BTN_NEXTWEAPON = 4, BTN_MENU = 5;
+
+    private volatile int microphoneAnswer = -1;
+
+    /**
+     * Whether the game may record the player's voice: 1 yes, 0 the system's question is open, -1 no. The engine calls
+     * this from its own thread, with ask at each press of the talk key while there is no permission.
+     */
+    public int microphone(boolean ask) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return 1;
+        if (ask && microphoneAnswer != 0) {
+            microphoneAnswer = 0;
+            runOnUiThread(() -> requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQUEST_MICROPHONE));
+        }
+        return microphoneAnswer;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQUEST_MICROPHONE) microphoneAnswer = -1;
+        else super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
 
     private Ut2004TouchOverlayView touchOverlay;
     private GyroAim gyro;

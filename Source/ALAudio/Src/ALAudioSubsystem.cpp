@@ -245,11 +245,6 @@ void UALAudioSubsystem::Shutdown()
 		if( UTexture::__Client )
 			UTexture::__Client->TeardownSR();
 
-		#if WITH_SPEEX
-		delete CaptureDevice;
-		CaptureDevice = NULL;
-		#endif
-
 		if( StreamManager )
 		{
 			StreamManager->Destroy();
@@ -531,35 +526,12 @@ UBOOL UALAudioSubsystem::Init()
 		unguard;
 	#endif
 
-	#if WITH_SPEEX
-	// Init shared audio capture device.
-	if( !GIsEditor )
-	{
-		if( CaptureDevice == NULL )
-		{
-			CaptureDevice = new FALAudioCaptureDevice();
-			if( CaptureDevice->Init() )
-			{
-				CaptureDevice->Record();
-			}
-			else
-			{
-				delete CaptureDevice;
-				CaptureDevice = NULL;
-			}
-		}
-	}
-	else
-		CaptureDevice = NULL;
-	#endif
-
 	#ifndef WIN32  // !!! FIXME
 	alcProcessContext( SoundContext );
 	#endif
 
 #if WITH_SPEEX
-	// Init voice encoding/ decoding module.
-	VoiceModule = new FALVoiceModule( this, CaptureDevice );
+	VoiceModule		= NULL;
 #endif
 
 	// Init streaming thread.
@@ -816,14 +788,7 @@ UBOOL UALAudioSubsystem::Update( FSceneNode* SceneNode )
 	SetEAXEffect();
 
 #if WITH_SPEEX
-	if( CaptureDevice )
-	{
-		// Dampen sound volume if recording.
-		DampenVolume = Viewport->Actor->bVoiceTalk;
-
-		// Check capture device and encode + send packets if there is enough data.
-		VoiceModule->Encode();
-	}
+	UpdateVoiceChat();
 #endif
 
 	// Deferred commit (enforce min time between updates).
@@ -844,6 +809,39 @@ UBOOL UALAudioSubsystem::Update( FSceneNode* SceneNode )
 	unguard;
 }
 
+#if WITH_SPEEX
+//
+//	UALAudioSubsystem::UpdateVoiceChat.
+//
+void UALAudioSubsystem::UpdateVoiceChat()
+{
+	guard(UALAudioSubsystem::UpdateVoiceChat);
+
+	APlayerController*	Player	= Viewport->Actor;
+	const UBOOL			Wanted	= !GIsEditor && Player->bVoiceChatEnabled
+		&& (Player->Level->NetMode == NM_Client || Player->Level->NetMode == NM_ListenServer);
+	if( Wanted && !VoiceModule )
+		VoiceModule = new FALVoiceModule( this );
+	else if( !Wanted && VoiceModule )
+	{
+		delete VoiceModule;
+		VoiceModule = NULL;
+	}
+
+	// Check capture device and encode + send packets if there is enough data.
+	if( VoiceModule )
+	{
+		VoiceModule->EnterRooms();
+		VoiceModule->Encode();
+	}
+
+	// Dampen sound volume if recording.
+	DampenVolume = VoiceModule && VoiceModule->IsTalking();
+
+	unguard;
+}
+#endif
+
 //
 //	UALAudioSubsystem::PlayVoicePacket.
 //
@@ -851,8 +849,9 @@ UBOOL UALAudioSubsystem::PlayVoicePacket( FVoiceInfo* VoiceInfo )
 {
 	guard(UALAudioSubsystem::PlayVoicePacket);
 #if WITH_SPEEX
+	if( !VoiceModule )
+		return 0;
 	LastVoiceTime = GCurrentTime;
-	check(VoiceModule);
 	check(VoiceInfo);
 	return VoiceModule->Decode( VoiceInfo );
 #else
@@ -1255,7 +1254,8 @@ void UALAudioSubsystem::NoteDestroy( AActor* Actor )
 
 #if WITH_SPEEX
 	// Give voice module a chance to detach.
-	VoiceModule->NoteDestroy( Actor );
+	if( VoiceModule )
+		VoiceModule->NoteDestroy( Actor );
 #endif
 
 	// Stop the actor's sound, and dereference owned sounds.
@@ -1863,7 +1863,11 @@ UBOOL FALSoundSource::IsFinished( FLOAT DeltaTime )
 	{
 		if( (Flags & SF_Streaming) && !Buffer->AudioStream )
 			return 1;
-		if( IsStopped() )
+		// A voice that ran dry is rewound to wait for more (FALVoiceModule::Decode): nobody may be talking any more.
+		ALint State = AL_STOPPED;
+		if( Flags & SF_Voice )
+			UALAudioSubsystem::alGetSourcei( SourceId, AL_SOURCE_STATE, &State );
+		if( IsStopped() || State == AL_INITIAL )
 		{
 			InactiveTime += DeltaTime;
 			if( Flags & SF_Voice )

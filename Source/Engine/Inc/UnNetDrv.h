@@ -46,6 +46,7 @@ class ENGINE_API UNetDriver : public USubsystem
 	UNetConnection*				ServerConnection;
 	FVoiceInfo*					VoiceInfos[VOICE_MAX_CHATTERS];
 	BYTE						VoiceAckMap[VOICE_MAX_CHATTERS][VOICE_MAX_CHATTERS]; // [Sender][Recipient]
+	INT							HostVoice; // A listen server's own player in VoiceInfos, or INDEX_NONE.
 	FNetworkNotify*				Notify;
 	UPackageMap*				MasterMap;
 	DOUBLE						Time;

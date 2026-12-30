@@ -6,23 +6,31 @@
 	* Created by Daniel Vogel.
 =============================================================================*/
 
+#if defined(__ANDROID__)
+#include "SDL.h"		// before the engine's headers, whose macros (clock) its system headers would meet
+#include <jni.h>
+#endif
 #include "ALAudioPrivate.h"
 
 //
 //	FALVoiceModule::FALVoiceModule.
 //
-FALVoiceModule::FALVoiceModule( UALAudioSubsystem* InAudioSubsystem, FAudioCaptureDevice* InCaptureDevice )
+FALVoiceModule::FALVoiceModule( UALAudioSubsystem* InAudioSubsystem )
 {
 	guard(FALVoiceModule::FALVoiceModule);
 	
-	// Store audio subsystem and capture device.
+	// Store audio subsystem. The capture device opens at the first Record.
 	AudioSubsystem	= InAudioSubsystem;
-	CaptureDevice	= InCaptureDevice;
+	CaptureDevice	= NULL;
 
 	// Initialize audio capture relevant data.
-	CaptureOffset	= CaptureDevice ? CaptureDevice->GetCurrentOffset() : 0;
-	CapturingVoice	= 0;
-	VADActive		= 0;
+	CaptureOffset		= 0;
+	CapturingVoice		= 0;
+	VADActive			= 0;
+	Recording			= 0;
+	NextMicrophoneTry	= 0.0;
+	NextEntry			= 0.0;
+	EnteredRooms		= NULL;
 
 	// Initialze codec.
 	VoiceCodec		= CODEC_None;
@@ -65,8 +73,114 @@ FALVoiceModule::~FALVoiceModule()
 	SpeexDecoders.Empty();
 
 	AudioSubsystem		= NULL;
+
+	delete CaptureDevice;
 	CaptureDevice		= NULL;
 
+	unguard;
+}
+
+#if defined(__ANDROID__)
+//
+//	GameActivity.microphone: 1 when the player lets the app record, 0 while the system's question is open, -1 when he
+//	does not. Ask puts the question if there is no permission.
+//
+static INT AndroidMicrophone( UBOOL Ask )
+{
+	JNIEnv*		Env			= (JNIEnv*)SDL_AndroidGetJNIEnv();
+	jobject		Activity	= (jobject)SDL_AndroidGetActivity();
+	if( !Env || !Activity )
+		return -1;
+	jclass		Class		= Env->GetObjectClass( Activity );
+	jmethodID	Method		= Env->GetMethodID( Class, "microphone", "(Z)I" );
+	const INT	Answer		= Method ? Env->CallIntMethod( Activity, Method, (jboolean)(Ask!=0) ) : -1;
+	if( Env->ExceptionCheck() )
+		Env->ExceptionClear();
+	Env->DeleteLocalRef( Class );
+	Env->DeleteLocalRef( Activity );
+	return Answer;
+}
+#endif
+
+//
+//	FALVoiceModule::OpenMicrophone. Returns 0 while the player is still being asked.
+//
+UBOOL FALVoiceModule::OpenMicrophone( UBOOL Ask )
+{
+	guard(FALVoiceModule::OpenMicrophone);
+	INT Allowed = 1;
+#if defined(__ANDROID__)
+	Allowed = AndroidMicrophone( Ask );
+#endif
+	if( Allowed == 0 )
+		return 0;
+
+	if( Allowed > 0 )
+		CaptureDevice = new FALAudioCaptureDevice();
+	if( CaptureDevice && !CaptureDevice->Init() )
+	{
+		delete CaptureDevice;
+		CaptureDevice = NULL;
+	}
+	if( !CaptureDevice )
+		NoMicrophone();
+	return 1;
+	unguard;
+}
+
+//
+//	FALVoiceModule::NoMicrophone. Tells the player; on the web the page does, which knows the reason.
+//
+void FALVoiceModule::NoMicrophone()
+{
+	guard(FALVoiceModule::NoMicrophone);
+	debugf( TEXT("ALAudio: no microphone for voice chat") );
+#ifndef __EMSCRIPTEN__
+	if( AudioSubsystem->Viewport && AudioSubsystem->Viewport->Actor )
+		AudioSubsystem->Viewport->Actor->eventClientMessage( TEXT("Voice chat: no microphone, or no permission to use it"), NAME_None );
+#endif
+	unguard;
+}
+
+//
+//	FALVoiceModule::Record.
+//
+//	The microphone records from On to off, and is opened at the first On: nothing asks for it before the player talks.
+//
+void FALVoiceModule::Record( UBOOL On )
+{
+	guard(FALVoiceModule::Record);
+
+	if( CaptureDevice && CaptureDevice->IsLost() )
+	{
+		delete CaptureDevice;
+		CaptureDevice = NULL;
+		if( Recording )
+			NoMicrophone();
+		NextMicrophoneTry = 1e30;	// Not again before the next press.
+	}
+
+	if( On && !Recording )
+	{
+		NextMicrophoneTry = CaptureDevice || OpenMicrophone( 1 ) ? 1e30 : appSeconds() + 0.25;
+		if( CaptureDevice )
+		{
+			// Whatever is left from the last time is not part of this message.
+			CaptureOffset = CaptureDevice->GetCurrentOffset();
+			CaptureDevice->Record();
+		}
+	}
+	else if( On && !CaptureDevice && appSeconds() >= NextMicrophoneTry )
+	{
+		// The question was open when the key went down.
+		NextMicrophoneTry = OpenMicrophone( 0 ) ? 1e30 : appSeconds() + 0.25;
+		if( CaptureDevice )
+			CaptureDevice->Record();
+	}
+	else if( !On && Recording && CaptureDevice )
+		CaptureDevice->Stop();
+
+	Recording = On;
 	unguard;
 }
 
@@ -158,51 +272,89 @@ void FALVoiceModule::SetEncoder( EVoiceCodec InVoiceCodec )
 }
 
 //
+//	FALVoiceModule::EnterRooms.
+//
+//	The scripts enter a player into the chat rooms from events that may be long in coming or fail: a listen server's own
+//	player at his login, if he is the local player by then (he is not), a client's with the next change of his
+//	PlayerReplicationInfo after the rooms have arrived and then the next one of his controller, unless the game has no
+//	teams (GetPublicChannelCount(true) counts none of its rooms). Here they are called until it is done.
+//
+void FALVoiceModule::EnterRooms()
+{
+	guard(FALVoiceModule::EnterRooms);
+
+	APlayerController*			Player	= AudioSubsystem->Viewport->Actor;
+	APlayerReplicationInfo*		Info	= Player->PlayerReplicationInfo;
+	AVoiceChatReplicationInfo*	Rooms	= Player->VoiceReplicationInfo;
+	if( !Rooms )
+		EnteredRooms = NULL;
+	if( !Rooms || !Info || appSeconds() < NextEntry )
+		return;
+	NextEntry = appSeconds() + 1.0;
+
+	UBOOL Enter = 0;
+	if( Player->Level->NetMode == NM_ListenServer )
+		Enter = !Info->PrivateChatRoom;
+	else if( Rooms != EnteredRooms )
+	{
+		if( !Info->bRegisteredChatRoom )
+			Info->eventPostNetReceive();
+		if( !Info->bRegisteredChatRoom || !Player->ChatManager )
+			return;
+		if( Player->bNetNotify )
+			Player->eventPostNetReceive();
+		Enter			= Player->bNetNotify;	// Still waiting for a room.
+		EnteredRooms	= Rooms;
+	}
+
+	UFunction* Function = Enter ? Player->FindFunction( FName(TEXT("InitializeVoiceChat")) ) : NULL;
+	if( Function )
+		Player->ProcessEvent( Function, NULL );
+	unguard;
+}
+
+//
 //	FALVoiceModule::Encode.
 //
 INT FALVoiceModule::Encode()
 {
 	guard(FALVoiceModule::Encode);
 
-	// Nothing to do if we don't have a capture device.
-	if( !CaptureDevice )
-		return 0;
+	UViewport*			Viewport	= AudioSubsystem->Viewport;
+	APlayerController*	Player		= Viewport->Actor;
+	UNetDriver*			Driver		= Player->XLevel->NetDriver;
 
-	UViewport* Viewport = AudioSubsystem->Viewport;
+	// Try to find the slot the server gave this player: his voice channel's, or the listen server's own.
+	UVoiceChannel*	VoiceChannel	= NULL;
+	FVoiceInfo*		VoiceInfo		= NULL;
 
-	if( Viewport->Actor->bVoiceTalk && !CapturingVoice )
-		CaptureOffset = CaptureDevice->GetCurrentOffset();
-
-	CapturingVoice = Viewport->Actor->bVoiceTalk;
-
-	// Try to find voice channel and create one if necessary.
-	UNetConnection*	ServerConnection	= Viewport->Actor->XLevel->NetDriver ? Viewport->Actor->XLevel->NetDriver->ServerConnection : NULL;
-	UVoiceChannel*	VoiceChannel		= NULL;
-	FVoiceInfo*		VoiceInfo			= NULL;
-
-	if(	(CapturingVoice || VADActive || AudioSubsystem->EnhancedDenoiser) && ServerConnection && Viewport->Actor->PlayerReplicationInfo && Viewport->Actor->PlayerReplicationInfo->PlayerID )
+	if( (Player->bVoiceTalk || VADActive || AudioSubsystem->EnhancedDenoiser) && Driver && Player->PlayerReplicationInfo && Player->PlayerReplicationInfo->PlayerID )
 	{
-		VoiceChannel = ServerConnection->VoiceChannel;
-
-		if( VoiceChannel )
+		if( !Driver->ServerConnection )
+			VoiceInfo = Driver->ClientConnections.Num() ? UVoiceChannel::GetHostVoice( Player ) : NULL;
+		else
 		{
-			check( VoiceChannel->VoiceIndex < VOICEPACKET_Max ); //!!VOIP TODO
-			VoiceInfo = ServerConnection->Driver->VoiceInfos[VoiceChannel->VoiceIndex];
-		}
-
-		if( VoiceChannel && VoiceInfo )
-		{
-			if( VoiceCodec == CODEC_None )
-				SetEncoder( VoiceInfo->VoiceCodec );
-
-			if( VoiceInfo->VoiceCodec != VoiceCodec || !VoiceChannel->IsNetReady(0) )
-				VoiceChannel = NULL;
+			VoiceChannel = Driver->ServerConnection->VoiceChannel;
+			if( VoiceChannel && VoiceChannel->VoiceIndex < VOICE_MAX_CHATTERS )
+				VoiceInfo = Driver->VoiceInfos[VoiceChannel->VoiceIndex];
 		}
 	}
 
+	// The microphone records only while somebody can hear it, for as long as the talk key is held (or all the time with
+	// voice detection or the enhanced denoiser, two settings that need it).
+	Record( VoiceInfo != NULL );
+	CapturingVoice = Player->bVoiceTalk && CaptureDevice && VoiceInfo;
+
+	if( !CaptureDevice || !VoiceInfo )
+		return 0;
+
+	// The server chooses the codec; another server may choose another.
+	if( VoiceInfo->VoiceCodec != VoiceCodec )
+		SetEncoder( VoiceInfo->VoiceCodec );
+
 	INT EncodedPackets = 0;
 
-	if( VoiceChannel && VoiceInfo )
+	if( !VoiceChannel || VoiceChannel->IsNetReady(0) )
 	{
 		// Codec frame size in samples.
 		INT FrameSize = UAudioSubsystem::CodecFrameSize[CODEC_TO_INDEX(VoiceCodec)];
@@ -224,10 +376,10 @@ INT FALVoiceModule::Encode()
 			// Src data (Speex expects floats which CaptureDevice will return.
 			FLOAT*	CaptureData = new FLOAT[AvailableSamples];
 
-			// Retrieve sample data, also calculates maximum gain in range 0..1 and advances capture offset.
+			// Retrieve sample data, also calculates maximum gain in range 0..1 and advances capture offset. None, if the
+			// device was lost just now.
 			DWORD	SamplesRead	= AvailableSamples;
 			FLOAT	MaximumGain	= CaptureDevice->GetSampleData( CaptureOffset, CaptureData, SamplesRead, CaptureType );
-			check( AvailableSamples == SamplesRead );
 
 			INT VoiceBandwidth = 0;
 			for( DWORD PacketIndex=0; PacketIndex<(SamplesRead / FrameSize); PacketIndex++ )
@@ -285,7 +437,10 @@ INT FALVoiceModule::Encode()
 
 					// Send voice packet to server.
 					VoiceBandwidth = 600;
-					VoiceChannel->SendVoicePacket( VoiceInfo );
+					if( VoiceChannel )
+						VoiceChannel->SendVoicePacket( VoiceInfo );
+					else
+						UVoiceChannel::RelayVoice( Driver, Player, VoiceInfo );
 
 					EncodedPackets++;
 				}
@@ -295,7 +450,8 @@ INT FALVoiceModule::Encode()
 			delete [] CaptureData;
 
 			// So high level code can make correct predictions about bandwidth usage.
-			ServerConnection->CurrentVoiceBandwidth = VoiceBandwidth;
+			if( Driver->ServerConnection )
+				Driver->ServerConnection->CurrentVoiceBandwidth = VoiceBandwidth;
 		}
 	}
 
@@ -476,7 +632,8 @@ UBOOL FALVoiceModule::Decode( FVoiceInfo* VoiceInfo )
 
 		// Decode.
 		guard(Decode);
-		speex_bits_read_from( SpeexData, (char*) PacketData, FrameSize );
+		appMemzero( FDest, FrameSize * sizeof(FLOAT) );		// silence, if the packet is not valid
+		speex_bits_read_from( SpeexData, (char*) PacketData, UAudioSubsystem::CodecPacketSize[CODEC_TO_INDEX(VoiceSound->VoiceCodec)] );
 		speex_decode( SpeexDecoder, SpeexData, FDest );
 		unguard;
 
@@ -500,10 +657,13 @@ UBOOL FALVoiceModule::Decode( FVoiceInfo* VoiceInfo )
 		++BufferQueueIndex %= Source->Buffer->BufferIds.Num();
 		unguard;
 
-		// Start playing (again) now that there is something to play.
+		// Start playing (again) now that there is something to play. A source that ran dry is rewound first: whatever
+		// is queued on a stopped one counts as played.
 		guard(PlaySource);
-		if( SourceState == AL_STOPPED && (BuffersPending > 3) )
+		if( (SourceState == AL_STOPPED || SourceState == AL_INITIAL) && (BuffersPending > 3) )
 			Source->Play();
+		else if( SourceState == AL_STOPPED )
+			UALAudioSubsystem::alSourceRewind( Source->SourceId );
 		unguard;
 
 		delete [] FDest;
@@ -514,7 +674,7 @@ UBOOL FALVoiceModule::Decode( FVoiceInfo* VoiceInfo )
 	{
 		// Start playing again so buffers can become processed.
 		guard(PlayStoppedSource);
-		if( SourceState == AL_STOPPED )
+		if( SourceState == AL_STOPPED || SourceState == AL_INITIAL )
 			Source->Play();
 		unguard;
 		return 0;
