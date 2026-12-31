@@ -25,7 +25,7 @@ leaves out the derived `UT2004.ini` / `User.ini` so an install copy cannot shado
 | `[WebRTCDrv.WebRTCNetDriver]` | The browser-to-browser net driver: downloads allowed, 1000000 rates, 120 Hz tick, 256 MB download cap. |
 | `[ProxyNetDrv.ProxyNetDriver]` (web) | The proxy net driver: `[IpDrv.TcpNetDriver]`'s keys, with `IpDrv.HTTPDownload` then `Engine.ChannelDownload` as download managers. |
 | `[ufront.AutoFOV]` | Aspect-correct field of view (`AutoFOV` 0 off, 1 Hor+, 2 adaptive) and its reference aspect, the HUD scale, and `UIFit` (the HUD, the menus and the loading screens in a centred 4:3 rectangle); the ini comments describe each key. |
-| `[ufront.Shadows]` | Pawn-shadow `CullDistance` (4800 in every set; retail 1200) and `FadeExponent` (2.0). |
+| `[ufront.Shadows]` | Pawn-shadow `CullDistance` (4800 in every set; retail 1200) and `FadeExponent` (2.0). `ForceProjected=True` (also without the key): pawns and vehicles cast projected shadows on every renderer that can draw them, whatever the game's Character Shadows option saved; the option offers Full only for the renderers its script names. False: the option decides. |
 
 ## Departures from the retail values
 
@@ -56,7 +56,7 @@ Every file above (the native, web and Android sets) opens with a section of its 
 
 ```ini
 [ConfigVersion]
-Version=5
+Version=6
 ```
 
 `appInit` makes a player's `UT2004.ini` and `User.ini` as byte copies of `Default.ini` and `DefUser.ini` when they are
@@ -85,3 +85,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | 3 | `[ufront.AutoFOV] UIFit=0` (the native, web and Android sets): the key; without it the engine draws the HUD and the menus over the whole window, as with 0. |
 | 4 | `[OpenGL4Drv.OpenGL4RenderDevice]` (every set): the section; without it OpenGL4Drv runs with its compiled defaults, which differ in `NumAASamples=4` on the desktop. |
 | 5 | `[ufront.Servers]` (every set): the section; without it both of its keys are off. |
+| 6 | `[ufront.Shadows] ForceProjected=True` (every set): the key; without it the compiled default applies, which is the same. |

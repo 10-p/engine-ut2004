@@ -160,6 +160,10 @@ AActor* ULevel::SpawnActor
 	//	debugf(TEXT("%s shouldn't be using static mesh collision"),Actor->GetName());
 
 	// Send PostBeginPlay.
+	{
+		extern void ufrontForceProjectedShadow( AActor* Actor );
+		ufrontForceProjectedShadow( Actor );
+	}
 	Actor->eventPostBeginPlay();
 	if( Actor->bDeleteMe && !bNoFail )
 		return NULL;

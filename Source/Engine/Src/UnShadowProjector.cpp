@@ -261,11 +261,12 @@ public:
 // Engine.u class that cannot gain properties. It is computed in Engine, not in the GL driver, and is not
 // a per-player profile field, so it lives in the system ini.
 //
-// The defaults are the retail values, so an absent or partial section changes nothing. The web ini sets
+// Without the keys the range and the fade are retail's, and ForceProjected is on. The web ini sets
 // `CullDistance=4800.0` (4x the retail range); the falloff stays retail 2.0.
 static UBOOL  GShadowCfgParsed  = 0;
 static FLOAT  GShadowCullDist   = 1200.0f;	// ShadowProjector.uc default
 static FLOAT  GShadowFadeExp    = 2.0f;		// retail's squared falloff
+static UBOOL  GShadowForce      = 1;		// ForceProjected
 
 static void ufrontParseShadowCfg()
 {
@@ -276,6 +277,7 @@ static void ufrontParseShadowCfg()
 	FLOAT Exp  = GShadowFadeExp;
 	GConfig->GetFloat( TEXT("ufront.Shadows"), TEXT("CullDistance"), Dist );
 	GConfig->GetFloat( TEXT("ufront.Shadows"), TEXT("FadeExponent"), Exp  );
+	GConfig->GetBool ( TEXT("ufront.Shadows"), TEXT("ForceProjected"), GShadowForce );
 
 	// No command-line switches: per launch, use the generic config switch
 	// -ini:System:[ufront.Shadows]:CullDistance=6000 (appApplyIniOverrides, UnMisc.cpp), which writes the
@@ -285,8 +287,8 @@ static void ufrontParseShadowCfg()
 	GShadowCullDist = Clamp( Dist, 1.0f, 65536.0f );
 	GShadowFadeExp  = Clamp( Exp,  0.1f, 16.0f );
 
-	debugf( NAME_Log, TEXT("[ufront.Shadows] cullDistance=%f fadeExponent=%f (retail: 1200.0 / 2.0)"),
-		GShadowCullDist, GShadowFadeExp );
+	debugf( NAME_Log, TEXT("[ufront.Shadows] cullDistance=%f fadeExponent=%f (retail: 1200.0 / 2.0) forceProjected=%i"),
+		GShadowCullDist, GShadowFadeExp, GShadowForce );
 	unguard;
 }
 
@@ -324,6 +326,39 @@ void ufrontApplyShadowCfg()
 	debugf( NAME_Log, TEXT("[ufront.Shadows] ShadowProjector.CullDistance %f -> %f (actor cull + fade)"),
 		Def->CullDistance, GShadowCullDist );
 	Def->CullDistance = GShadowCullDist;
+	unguard;
+}
+
+static void SetScriptBool( AActor* Actor, const TCHAR* Name, UBOOL Value )
+{
+	UBoolProperty* Prop = FindField<UBoolProperty>( Actor->GetClass(), Name );
+	if( !Prop )
+		return;
+	BITFIELD& Bits = *(BITFIELD*)((BYTE*)Actor + Prop->Offset);
+	Bits = Value ? (Bits | Prop->BitMask) : (Bits & ~Prop->BitMask);
+}
+
+//
+// [ufront.Shadows] ForceProjected: called before an actor's PostBeginPlay, where a pawn or a vehicle makes its
+// shadow. The settings menu offers projected shadows ("Full") only for the renderers its script names, so with any
+// other one None or Blob could not be undone. The saved choice stays as it is and counts with ForceProjected=False
+// or a renderer that cannot draw into a texture.
+//
+void ufrontForceProjectedShadow( AActor* Actor )
+{
+	guard(ufrontForceProjectedShadow);
+	if( !Cast<APawn>(Actor) )
+		return;
+	if( !GShadowCfgParsed )
+		ufrontParseShadowCfg();
+	URenderDevice* RenDev = Actor->XLevel && Actor->XLevel->Engine ? Actor->XLevel->Engine->GRenDev : NULL;
+	if( !GShadowForce || !RenDev || !RenDev->SupportsRenderToTextureRGBA8888 || GIsPixomatic )
+		return;
+
+	SetScriptBool( Actor, TEXT("bPlayerShadows"), 1 );
+	SetScriptBool( Actor, TEXT("bBlobShadow"), 0 );
+	if( AVehicle* Vehicle = Cast<AVehicle>(Actor) )
+		Vehicle->bVehicleShadows = 1;
 	unguard;
 }
 

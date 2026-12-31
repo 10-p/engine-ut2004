@@ -2855,9 +2855,11 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 				GLevel->Actors(i)->SetVolumes( LevelVolumes );
 
 		// Post begin play.
+		extern void ufrontForceProjectedShadow( AActor* Actor );
 		for( INT i=0; i<GLevel->Actors.Num(); i++ )
 			if( GLevel->Actors(i) && !GLevel->Actors(i)->bScriptInitialized )
 			{
+				ufrontForceProjectedShadow( GLevel->Actors(i) );
 				GLevel->Actors(i)->eventPostBeginPlay();
 
 				if(GLevel->Actors(i))
