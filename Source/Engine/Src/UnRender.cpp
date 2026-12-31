@@ -796,7 +796,7 @@ void FDynamicActor::Render(FLevelSceneNode* SceneNode,TList<FDynamicLight*>* Lig
 			        if( bShouldDrawAttachment )
 			            bShouldDrawAttachment = SceneNode->FilterAttachment(AttachedActor) 
 												&& ((AttachedActor->CullDistance <= 0.f) || SceneNode->Viewport->Precaching
-													|| (Square(AttachedActor->CullDistance) >= (SceneNode->ViewOrigin - Actor->Location).SizeSquared() 
+													|| (Square(AttachedActor->CullDistance) >= (SceneNode->GetAttachmentOrigin() - Actor->Location).SizeSquared() 
 														* Square(SceneNode->Viewport->Actor->FOVBias))); 
 
 					if ( bShouldDrawAttachment && SkelMesh->SetAttachmentLocation(Actor, AttachedActor) )

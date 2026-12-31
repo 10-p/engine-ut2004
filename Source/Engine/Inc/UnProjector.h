@@ -42,6 +42,7 @@ struct FProjectorRenderInfo
 	FPlane				FrustumPlanes[6];
 	FMatrix				GradientMatrix;
 	DWORD				ProjectorFlags;
+	FLOAT				Facing;				// Scales the attenuation by a surface's angle
 
 	FProjectorRenderInfo( AProjector* InProjector, DOUBLE InExpires = 0, FLOAT InFadeInTime = 0.f );
 	~FProjectorRenderInfo()

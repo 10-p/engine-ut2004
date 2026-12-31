@@ -1087,7 +1087,7 @@ void UTerrainSector::AttachProjector(AProjector* Projector,FProjectorRenderInfo*
 			FLOAT	DirectionalAttenuation = 1.0f;
 
 			if(!(RenderInfo->ProjectorFlags & PRF_ProjectOnBackfaces))
-				DirectionalAttenuation = Max(Info->GetVertexNormal(X+OffsetX,Y+OffsetY) | -WorldDirection,0.0f);
+				DirectionalAttenuation = Clamp((Info->GetVertexNormal(X+OffsetX,Y+OffsetY) | -WorldDirection) * RenderInfo->Facing,0.0f,1.0f);
 
 			FLOAT	DistanceAttenuation = 1.0f;
 

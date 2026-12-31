@@ -63,6 +63,10 @@ public:
 
 	virtual FSceneNode* GetLodSceneNode() { return this; }
 
+	// GetAttachmentOrigin - Where the CullDistance of an actor's attachments counts from.
+
+	virtual FVector GetAttachmentOrigin() { return ViewOrigin; }
+
 	// Render
 	virtual void Render(FRenderInterface* RI) = 0;
 

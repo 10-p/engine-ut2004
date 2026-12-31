@@ -673,6 +673,40 @@ TList<FDynamicLight*>* GetRelevantLights(FSceneNode* SceneNode,FDynamicActor* Dy
 }
 
 //
+//	GetCachedActorLights
+//	The lights an actor was last drawn with, for its shadow (UnShadowProjector.cpp), each with its visible share.
+//
+INT GetCachedActorLights( AActor* Actor, DOUBLE CurrentTime, FDynamicLight** Lights, FLOAT* Shares, INT MaxLights )
+{
+	guard(GetCachedActorLights);
+	FCacheItem*			CacheItem	= NULL;
+	FActorLightCache*	LightCache	= (FActorLightCache*)GCache.Get( MakeCacheID(CID_ActorLightCache,Actor), CacheItem );
+	INT					NumLights	= 0;
+
+	if( !LightCache )
+		return 0;
+	for( INT LightIndex=0; LightIndex<LightCache->NumLights && NumLights<MaxLights; LightIndex++ )
+	{
+		const FActorLightCache::FActorLightInfluence& Light = LightCache->Lights[LightIndex];
+
+		// (the checks of GetRelevantLights: the light can be gone since)
+		if( !Light.Actor || Light.Actor != UObject::GetIndexedObject(Light.Index) || Light.Class != Light.Actor->GetClass() || Light.Actor->bDeleteMe || !Light.Actor->GetLightRenderData() )
+			continue;
+		const FLOAT	Start = Light.LastVisible ? 1.0f : 0.0f,
+					End = Light.Visible ? 1.0f : 0.0f,
+					Share = Lerp( Start, End, Clamp<FLOAT>((CurrentTime - Light.TraceTime) / LIGHT_UPDATE_TIME,0.0f,1.0f) );
+		if( Share > 0.0f )
+		{
+			Lights[NumLights] = Light.Actor->GetLightRenderData();
+			Shares[NumLights++] = Share;
+		}
+	}
+	CacheItem->Unlock();
+	return NumLights;
+	unguard;
+}
+
+//
 //  RenderActor
 //
 DWORD GConsideredTag = 0;

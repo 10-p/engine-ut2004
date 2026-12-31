@@ -853,7 +853,7 @@ void UModel::AttachProjector( INT iNode, FProjectorRenderInfo* RenderInfo, FPlan
 		FLOAT	DirectionalAttenuation = 1.0f;
 
 		if(!(RenderInfo->ProjectorFlags & PRF_ProjectOnBackfaces))
-			DirectionalAttenuation = Max(Node.Plane | -WorldDirection,0.0f);
+			DirectionalAttenuation = Clamp((Node.Plane | -WorldDirection) * RenderInfo->Facing,0.0f,1.0f);
 
 		FLOAT	DistanceAttenuation = 1.0f;
 

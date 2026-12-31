@@ -112,7 +112,7 @@ public:
 			FLOAT	DirectionalAttenuation	= 1.0f;
 
 			if(!(RenderInfo->ProjectorFlags & PRF_ProjectOnBackfaces))
-				DirectionalAttenuation = Max(Normal | -WorldDirection,0.0f);
+				DirectionalAttenuation = Clamp((Normal | -WorldDirection) * RenderInfo->Facing,0.0f,1.0f);
 
 			FLOAT	DistanceAttenuation		= 1.0f;
 

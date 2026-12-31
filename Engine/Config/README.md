@@ -25,7 +25,7 @@ leaves out the derived `UT2004.ini` / `User.ini` so an install copy cannot shado
 | `[WebRTCDrv.WebRTCNetDriver]` | The browser-to-browser net driver: downloads allowed, 1000000 rates, 120 Hz tick, 256 MB download cap. |
 | `[ProxyNetDrv.ProxyNetDriver]` (web) | The proxy net driver: `[IpDrv.TcpNetDriver]`'s keys, with `IpDrv.HTTPDownload` then `Engine.ChannelDownload` as download managers. |
 | `[ufront.AutoFOV]` | Aspect-correct field of view (`AutoFOV` 0 off, 1 Hor+, 2 adaptive) and its reference aspect, the HUD scale, and `UIFit` (the HUD, the menus and the loading screens in a centred 4:3 rectangle); the ini comments describe each key. |
-| `[ufront.Shadows]` | Pawn-shadow `CullDistance` (4800 in every set; retail 1200) and `FadeExponent` (2.0). `ForceProjected=True` (also without the key): pawns and vehicles cast projected shadows on every renderer that can draw them, whatever the game's Character Shadows option saved; the option offers Full only for the renderers its script names. False: the option decides. |
+| `[ufront.Shadows]` | Pawn-shadow `CullDistance` (4800 in every set; retail 1200) and `FadeExponent` (2.0). `ForceProjected=True` (also without the key): pawns and vehicles cast projected shadows on every renderer that can draw them, whatever the game's Character Shadows option saved; the option offers Full only for the renderers its script names. False: the option decides. `FollowLights=True` (also without the key): a shadow falls straight down, or away from the sun where a sun reaches its pawn or vehicle, and its darkness and tint follow the light there. `Resolution` (128, retail's): the size of its texture. |
 
 ## Departures from the retail values
 
@@ -86,3 +86,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | 4 | `[OpenGL4Drv.OpenGL4RenderDevice]` (every set): the section; without it OpenGL4Drv runs with its compiled defaults, which differ in `NumAASamples=4` on the desktop. |
 | 5 | `[ufront.Servers]` (every set): the section; without it both of its keys are off. |
 | 6 | `[ufront.Shadows] ForceProjected=True` (every set): the key; without it the compiled default applies, which is the same. |
+| 7 | `[ufront.Shadows] FollowLights=True`, `Resolution=128` (every set): the keys; without them the compiled defaults apply, which are the same. |

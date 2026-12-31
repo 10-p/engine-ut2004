@@ -376,6 +376,8 @@ IMPLEMENT_CLASS(UProjectorPrimitive);
 	FProjectorAttachedInfo
 -----------------------------------------------------------------------------*/
 
+extern FLOAT ufrontShadowFacing( AProjector* Projector );
+
 FProjectorRenderInfo::FProjectorRenderInfo( AProjector* InProjector, DOUBLE InExpires, FLOAT InFadeInTime )
 {
 	Projector				= InProjector;
@@ -394,6 +396,7 @@ FProjectorRenderInfo::FProjectorRenderInfo( AProjector* InProjector, DOUBLE InEx
 	appMemcpy(FrustumPlanes,InProjector->FrustumPlanes,sizeof(FrustumPlanes));
 	GradientTexture			= InProjector->GradientTexture;
 	GradientMatrix			= InProjector->GradientMatrix;
+	Facing					= ufrontShadowFacing( InProjector );
 	ProjectorFlags			= ((InProjector->FOV==0) ? 0 : PRF_Projected) | 
 							  (InProjector->bProjectOnUnlit ? PRF_ProjectOnUnlit : 0 ) |
 							  (InProjector->bGradient && InProjector->GradientTexture ? PRF_Gradient : 0) |
@@ -535,6 +538,11 @@ void AProjector::CalcMatrix()
 		return;
 	//!! assumes decal is square
 
+	// A character's shadow turns away from the light there is (UnShadowProjector.cpp), with a finer angle than FOV holds.
+	extern void ufrontAimShadow( AProjector* Projector, FLOAT& Angle );
+	FLOAT Angle = FOV;
+	ufrontAimShadow( this, Angle );
+
 	// Setup frustum planes.
 	FCoords DirectionCoords = GMath.UnitCoords / Rotation;
 
@@ -582,8 +590,8 @@ void AProjector::CalcMatrix()
 	}
 	else
 	{
-		FLOAT TanHalfFOV = appTan(0.5f*FOV*PI/180.f);
-		FLOAT CosHalfFOV = appCos(0.5f*FOV*PI/180.f);
+		FLOAT TanHalfFOV = appTan(0.5f*Angle*PI/180.f);
+		FLOAT CosHalfFOV = appCos(0.5f*Angle*PI/180.f);
 		FVector FrustumOrigin = Location - Direction * (0.5*USize / TanHalfFOV);
 				
 		FrustumPlanes[1] = FPlane( FrustumOrigin, FrustumVertices[1], FrustumVertices[0] );
@@ -881,6 +889,9 @@ public:
 					InvMaxTraceDistance = 1.0f / RenderInfo->Projector->MaxTraceDistance;
 
 		MinZ = 0.5*RenderInfo->Projector->DrawScale*RenderInfo->Material->MaterialUSize() / appTan(0.5f*RenderInfo->Projector->FOV*PI/180.f);
+		// (a shadow that follows the lights has a finer angle than FOV)
+		if( RenderInfo->ProjectorFlags & PRF_Projected )
+			MinZ = RenderInfo->Matrix.TransformFVector(RenderInfo->Projector->Location).Z;
 		MaxZ = MinZ + RenderInfo->Projector->MaxTraceDistance;
 
 		UnclippedVertices.Add(Actor->StaticMesh->VertexStream.Vertices.Num());
@@ -904,7 +915,7 @@ public:
 			FLOAT	DirectionalAttenuation = 1.0f;
 
 			if(!(RenderInfo->ProjectorFlags & PRF_ProjectOnBackfaces))
-				DirectionalAttenuation = Max(SrcVertex->Normal | LocalDirection,0.0f);
+				DirectionalAttenuation = Clamp((SrcVertex->Normal | LocalDirection) * RenderInfo->Facing,0.0f,1.0f);
 
 			FLOAT	DistanceAttenuation = 1.0f;
 
